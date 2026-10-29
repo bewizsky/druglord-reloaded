@@ -1,0 +1,62 @@
+package com.bewiz.druglord
+
+import com.bewiz.druglord.game.Advisor
+import com.bewiz.druglord.game.Data
+import com.bewiz.druglord.game.Encounter
+import com.bewiz.druglord.game.Engine
+import com.bewiz.druglord.game.FightAction
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.random.Random
+
+class EngineTest {
+    @Test
+    fun newGameStartsWithClassicSetup() {
+        val s = Engine.newGame(Random(1))
+        assertEquals(Data.START_CASH, s.cash)
+        assertEquals(Data.START_DEBT, s.debt)
+        assertEquals(1, s.day)
+        assertEquals(Data.cities.size, s.markets.size)
+    }
+
+    @Test
+    fun buyAndSellRoundTrip() {
+        val s = Engine.newGame(Random(2))
+        val e = Engine(s, Random(2))
+        val g = Data.goods.indices.first { e.available(s.city, it) && e.maxBuy(it) > 0 }
+        val q = e.maxBuy(g)
+        val cost = e.buy(g, q)
+        assertTrue(cost in 1..Data.START_CASH)
+        assertEquals(q, s.inventory[g].qty)
+        assertTrue(e.sell(g, q) > 0)
+        assertEquals(0, s.inventory[g].qty)
+    }
+
+    @Test
+    fun simulatedGamesNeverCrash() {
+        repeat(200) { seed ->
+            val rng = Random(seed)
+            val s = Engine.newGame(rng)
+            val e = Engine(s, rng)
+            while (!s.gameOver && s.day < Data.MAX_DAYS) {
+                for (g in Data.goods.indices) if (s.inventory[g].qty > 0) e.sell(g, s.inventory[g].qty)
+                val g = Data.goods.indices.filter { e.available(s.city, it) }.maxByOrNull { e.maxBuy(it).toLong() * e.price(s.city, it) }
+                if (g != null) e.buy(g, e.maxBuy(g))
+                if (e.city.loanShark) e.repay(s.cash / 2)
+                val dests = Data.cities.indices.filter { e.canTravel(it) }
+                if (dests.isEmpty()) break
+                e.travel(dests.random(rng))
+                Advisor.tips(e)
+                for (enc in e.rollArrival()) {
+                    var f = enc as? Encounter.Fight ?: continue
+                    var rounds = 0
+                    while (f.outcome == null && rounds++ < 20) f = e.resolveFight(f, if (rounds % 2 == 0) FightAction.RUN else FightAction.FIGHT).fight
+                    if (s.gameOver) break
+                }
+                assertTrue(e.used() <= e.capacity())
+                assertTrue(s.health in 0..100)
+            }
+        }
+    }
+}

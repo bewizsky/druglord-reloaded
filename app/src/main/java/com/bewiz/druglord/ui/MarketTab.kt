@@ -1,0 +1,199 @@
+package com.bewiz.druglord.ui
+
+import androidx.compose.animation.Animatable
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.bewiz.druglord.game.Data
+import kotlin.math.roundToInt
+
+private data class Trade(val good: Int, val buy: Boolean)
+
+@Composable
+fun MarketTab(vm: GameViewModel) {
+    vm.tick
+    val s = vm.state ?: return
+    val e = vm.engine
+    var trade by remember { mutableStateOf<Trade?>(null) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        item {
+            Box(Modifier.fillMaxWidth().padding(14.dp, 12.dp, 14.dp, 4.dp).height(150.dp).clip(RoundedCornerShape(14.dp))) {
+                ArtImage(Art.deal, Modifier.fillMaxSize())
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+                    listOf(Color(0x2205080F), Color(0xE005080F)), startY = 90f)))
+                Column(Modifier.align(Alignment.BottomStart).padding(14.dp)) {
+                    SectionTitle("${e.city.name} street market", Neon.amber)
+                    Text(e.city.vibe, color = Neon.text, fontSize = 12.sp)
+                }
+                Box(Modifier.align(Alignment.TopEnd).padding(4.dp)) { MenuButton(vm) }
+            }
+        }
+        item { FinalDayCard(vm) }
+        itemsIndexed(Data.goods) { g, good ->
+            val avail = e.available(s.city, g)
+            val price = e.price(s.city, g)
+            val prev = vm.lastVisitPrices?.getOrNull(g)?.takeIf { it > 0 }
+            val delta = if (avail && prev != null) (price - prev) / prev.toFloat() else 0f
+            val ev = s.events.firstOrNull { it.city == s.city && it.good == g }
+            val h = s.inventory[g]
+
+            val enter = remember(s.city, s.day) { Animatable(0f) }
+            val flash = remember(s.city, s.day) { Animatable(Color.Transparent) }
+            LaunchedEffect(s.city, s.day) {
+                kotlinx.coroutines.delay(g * 45L)
+                enter.animateTo(1f, tween(350))
+            }
+            LaunchedEffect(s.city, s.day) {
+                if (kotlin.math.abs(delta) > 0.12f || ev != null) {
+                    val c = if (delta > 0 || (ev?.mult ?: 1.0) > 1) Neon.green else Neon.red
+                    kotlinx.coroutines.delay(g * 45L + 200)
+                    flash.snapTo(c.copy(alpha = 0.35f))
+                    flash.animateTo(Color.Transparent, tween(1200))
+                }
+            }
+            NeonCard(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 5.dp)
+                    .graphicsLayer { alpha = enter.value; translationX = (1 - enter.value) * 120f },
+                glowColor = if (ev != null) (if (ev.mult > 1) Neon.green else Neon.red) else Color(good.color),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(flash.value),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    GoodBadge(good)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(good.name, color = Neon.text, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            if (ev != null) {
+                                Spacer(Modifier.width(6.dp))
+                                Chip(if (ev.mult > 1) "SPIKE x%.1f".format(ev.mult) else "CRASH", if (ev.mult > 1) Neon.green else Neon.red)
+                            }
+                        }
+                        if (avail) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AnimatedMoney(price.toLong(), glow(Neon.text, 14.sp, FontWeight.Bold, 4f).copy(fontFamily = Mono))
+                                if (prev != null && kotlin.math.abs(delta) >= 0.01f) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        (if (delta > 0) "▲ " else "▼ ") + "${(kotlin.math.abs(delta) * 100).roundToInt()}%",
+                                        color = if (delta > 0) Neon.green else Neon.red, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                    )
+                                }
+                            }
+                        } else {
+                            Text("Nobody's selling today", color = Neon.dim, fontSize = 12.sp)
+                        }
+                        if (h.qty > 0) {
+                            val pnl = if (avail) (price - h.avgCost) / h.avgCost else 0.0
+                            Text(
+                                "You: ${h.qty} @ ${money(h.avgCost.toLong())}" + if (avail) "  (${if (pnl >= 0) "+" else ""}${(pnl * 100).roundToInt()}%)" else "",
+                                color = if (pnl >= 0) Neon.cyan else Neon.amber, fontSize = 11.sp, fontFamily = Mono,
+                            )
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        NeonButton("Buy", { trade = Trade(g, true) }, Modifier.width(72.dp), Neon.green, enabled = avail && e.maxBuy(g) > 0)
+                        NeonButton("Sell", { trade = Trade(g, false) }, Modifier.width(72.dp), Neon.pink, enabled = avail && h.qty > 0)
+                    }
+                }
+            }
+        }
+    }
+    trade?.let { t -> TradeSheet(vm, t.good, t.buy) { trade = null } }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TradeSheet(vm: GameViewModel, g: Int, buy: Boolean, onDismiss: () -> Unit) {
+    val e = vm.engine
+    vm.tick
+    val s = vm.state ?: return
+    val good = Data.goods[g]
+    val max = if (buy) e.maxBuy(g) else s.inventory[g].qty
+    var frac by remember { mutableFloatStateOf(1f) }
+    val qty = (max * frac).roundToInt().coerceIn(if (max > 0) 1 else 0, max)
+    val total = if (buy) e.buyCost(g, qty) else e.sellValue(g, qty)
+    val color = if (buy) Neon.green else Neon.pink
+    val haptic = LocalHapticFeedback.current
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Neon.panel) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GoodBadge(good)
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("${if (buy) "BUY" else "SELL"} ${good.name.uppercase()}", style = glow(color, 20.sp, FontWeight.Black))
+                    Text("${money(e.price(s.city, g).toLong())} per unit • big orders move the market", color = Neon.dim, fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("$qty", style = glow(Neon.text, 40.sp, FontWeight.Black, 10f).copy(fontFamily = Mono))
+                Text(" units", color = Neon.dim, modifier = Modifier.padding(bottom = 8.dp))
+                Spacer(Modifier.weight(1f))
+                Text(money(total), style = glow(color, 22.sp, FontWeight.Black, 14f).copy(fontFamily = Mono), modifier = Modifier.padding(bottom = 6.dp))
+            }
+            Slider(frac, { frac = it }, colors = SliderDefaults.colors(thumbColor = color, activeTrackColor = color))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0.25f, 0.5f, 0.75f, 1f).forEach { p ->
+                    NeonButton(if (p == 1f) "Max" else "${(p * 100).toInt()}%", { frac = p }, Modifier.weight(1f), color)
+                }
+            }
+            if (!buy && qty > 0) {
+                val pnl = total - (s.inventory[g].avgCost * qty).toLong()
+                Spacer(Modifier.height(10.dp))
+                Text("Profit on this sale: ${money(pnl)}", color = if (pnl >= 0) Neon.green else Neon.red, fontFamily = Mono, fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(16.dp))
+            NeonButton(
+                if (buy) "Buy $qty for ${money(total)}" else "Sell $qty for ${money(total)}",
+                {
+                    if (buy) vm.buy(g, qty) else vm.sell(g, qty)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onDismiss()
+                },
+                Modifier.fillMaxWidth(), color, enabled = qty > 0, filled = true,
+            )
+        }
+    }
+}

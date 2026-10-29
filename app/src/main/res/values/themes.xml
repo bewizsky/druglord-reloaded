@@ -1,0 +1,8 @@
+<resources>
+    <color name="ic_bg">#0B0B1A</color>
+    <style name="Theme.DrugLord" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#07070F</item>
+        <item name="android:statusBarColor">#07070F</item>
+        <item name="android:navigationBarColor">#07070F</item>
+    </style>
+</resources>

@@ -1,0 +1,43 @@
+package com.bewiz.druglord.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import com.bewiz.druglord.R
+import com.bewiz.druglord.game.Encounter
+
+object Art {
+    val title = R.drawable.art_title
+    val player = R.drawable.art_player
+    val police = R.drawable.art_police
+    val shark = R.drawable.art_shark
+    val deal = R.drawable.art_deal
+
+    fun rival(name: String) = when (name) {
+        "Viper" -> R.drawable.art_viper
+        "Mama Lin" -> R.drawable.art_mama
+        else -> R.drawable.art_dex
+    }
+
+    fun encounter(e: Encounter, rivals: List<com.bewiz.druglord.game.Rival>) = when (e) {
+        is Encounter.Fight -> when (e.kind) {
+            com.bewiz.druglord.game.FightKind.COPS -> police
+            com.bewiz.druglord.game.FightKind.SHARK -> shark
+            com.bewiz.druglord.game.FightKind.RIVAL ->
+                rivals.getOrNull(e.rival)?.let { rival(it.name) } ?: shark
+        }
+        is Encounter.Offer -> when (e.kind) {
+            com.bewiz.druglord.game.OfferKind.DEAL, com.bewiz.druglord.game.OfferKind.INTEL -> deal
+            else -> player
+        }
+        else -> player
+    }
+}
+
+@Composable
+fun ArtImage(res: Int, modifier: Modifier = Modifier, scale: ContentScale = ContentScale.Crop) {
+    Image(painterResource(res), contentDescription = null, modifier = modifier, contentScale = scale)
+}
