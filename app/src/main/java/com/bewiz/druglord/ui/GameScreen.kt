@@ -77,7 +77,7 @@ fun GameScreen(vm: GameViewModel) {
     Box(Modifier.fillMaxSize().background(Neon.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Hud(vm, s)
-            Ticker(s)
+            Ticker(vm, s)
             Box(Modifier.weight(1f)) {
                 AnimatedContent(
                     targetState = vm.tab,
@@ -174,9 +174,22 @@ private fun IconStat(glyph: String?, color: Color, label: String, value: String,
 }
 
 @Composable
-private fun Ticker(s: GameState) {
-    val tick = s.hashCode() // re-executes with parent
-    val text = s.news.take(8).joinToString("     ★     ") { "DAY ${it.day}: ${it.text}" }
+private fun Ticker(vm: GameViewModel, s: GameState) {
+    vm.tick
+    val e = vm.engine
+    val items = buildList {
+        add("DAY ${s.day}/${Data.MAX_DAYS} — ${e.city.name.uppercase()}")
+        add("CASH ${compact(s.cash)}")
+        add("NET ${compact(e.netWorth())}")
+        if (s.debt > 0) add("DEBT ${compact(s.debt)}")
+        if (s.heat > 0) add("HEAT ${s.heat}")
+        s.events.forEach { ev ->
+            val kind = if (ev.mult > 1) "HEATWAVE x${"%.1f".format(ev.mult)}" else "DROUGHT"
+            add("${Data.goods[ev.good].name.uppercase()} $kind in ${Data.cities[ev.city].name} — ${ev.daysLeft}d left")
+        }
+        s.news.take(6).forEach { add("DAY ${it.day}: ${it.text}") }
+    }
+    val text = items.joinToString("     ★     ")
     Row(
         Modifier
             .fillMaxWidth()
