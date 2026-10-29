@@ -114,6 +114,59 @@ class EngineTest {
     }
 
     @Test
+    fun fenceSellsAnywhereAndLawyerHalvesFines() {
+        val s = Engine.newGame(Random(11))
+        val e = Engine(s, Random(11))
+        s.cash = 100000
+        e.hireFence()
+        e.hireLawyer()
+        val g = Data.goods.indices.firstOrNull { !e.available(s.city, it) } ?: return
+        s.inventory[g].qty = 10
+        s.inventory[g].avgCost = 1.0
+        assertTrue(e.sell(g, 5) > 0)
+        assertEquals(5, s.inventory[g].qty)
+        s.cash = 40000
+        val f = Encounter.Fight(FightKind.COPS, "POLICE!", "test", 1, 1, 0)
+        e.resolveFight(f, FightAction.SURRENDER)
+        assertEquals(35000, s.cash)
+    }
+
+    @Test
+    fun chemistBoostsSaleValue() {
+        val s = Engine.newGame(Random(14))
+        val e = Engine(s, Random(14))
+        val g = Data.goods.indices.first { e.available(s.city, it) }
+        val normal = e.sellValue(g, 10)
+        s.chemist = true
+        val boosted = e.sellValue(g, 10)
+        assertTrue(boosted > normal)
+        assertEquals(normal * 1.1, boosted.toDouble(), normal * 0.02)
+    }
+
+    @Test
+    fun wheelmanShortensTravel() {
+        val s = Engine.newGame(Random(12))
+        val e = Engine(s, Random(12))
+        val dest = Data.cities.indices.first { Data.travelDays(s.city, it) >= 2 }
+        val before = e.travelDays(dest)
+        s.cash = 10000
+        e.hireWheelman()
+        assertEquals(before - 1, e.travelDays(dest))
+    }
+
+    @Test
+    fun fortifiedSafehouseKeepsThreeQuarters() {
+        val s = Engine.newGame(Random(13))
+        val e = Engine(s, Random(13))
+        s.cash = 200000
+        e.buySafehouse()
+        e.fortifySafehouse()
+        s.inventory[0].qty = 100
+        e.resolveFight(Encounter.Fight(FightKind.COPS, "P", "t", 1, 1, 0), FightAction.SURRENDER)
+        assertEquals(75, s.inventory[0].qty)
+    }
+
+    @Test
     fun dailySeedProducesIdenticalWorlds() {
         val key = "20261029".fold(0L) { a, c -> a * 31 + c.code }
         val a = Engine.newGame(Random(key), key, "20261029")

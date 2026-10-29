@@ -67,7 +67,12 @@ data class GameState(
     var seed: Long? = null,
     var dailyKey: String? = null,
     val safehouses: MutableList<Int> = mutableListOf(),
+    val fortified: MutableList<Int> = mutableListOf(),
     var cop: Boolean = false,
     var crew: Boolean = false,
+    var chemist: Boolean = false,
+    var lawyer: Boolean = false,
+    var wheelman: Boolean = false,
+    var fence: Boolean = false,
     var mule: MuleJob? = null,
 )

@@ -50,6 +50,16 @@ object Data {
     const val CREW_UPKEEP = 150L
     const val CREW_CAP_BONUS = 25
     const val CREW_ESCAPE = 0.06
+    const val CHEMIST_HIRE = 2500L
+    const val CHEMIST_UPKEEP = 200L
+    const val CHEMIST_BONUS = 0.10
+    const val LAWYER_HIRE = 3500L
+    const val LAWYER_UPKEEP = 250L
+    const val WHEELMAN_HIRE = 2800L
+    const val WHEELMAN_UPKEEP = 180L
+    const val FENCE_HIRE = 3000L
+    const val FENCE_UPKEEP = 200L
+    const val FENCE_RATE = 0.6
 
     val goods = listOf(
         Good("Cocaine", "COKE", 15000, 29000, 40, 0.75, 0xFFE8F1FF),

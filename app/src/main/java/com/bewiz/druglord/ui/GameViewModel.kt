@@ -188,7 +188,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
             float("Not enough days left", 0xFFFFC145)
             return
         }
-        travel = TravelAnim(s.city, dest, Data.travelDays(s.city, dest))
+        travel = TravelAnim(s.city, dest, engine.travelDays(dest))
     }
 
     fun arrive() {

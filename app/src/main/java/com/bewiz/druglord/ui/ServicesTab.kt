@@ -262,9 +262,17 @@ private fun EstatePanel(e: com.bewiz.druglord.game.Engine, s: com.bewiz.druglord
         Spacer(Modifier.height(8.dp))
         if (s.safehouses.contains(s.city)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Chip("OWNED HERE", Neon.pink)
+                Chip(if (s.fortified.contains(s.city)) "FORTIFIED" else "OWNED HERE", Neon.pink)
                 Spacer(Modifier.width(8.dp))
                 Text("Your crew watches this one.", color = Neon.dim, fontSize = 11.sp)
+            }
+            if (!s.fortified.contains(s.city)) {
+                Spacer(Modifier.height(8.dp))
+                Text("Fortify it — vault storage keeps 75% of your stash on a bust and doubles the lay-low perks.",
+                    color = Neon.dim, fontSize = 11.sp)
+                Spacer(Modifier.height(8.dp))
+                NeonButton("Fortify — ${compact(e.fortifyCost())}", { act(e.fortifySafehouse()) },
+                    Modifier.fillMaxWidth(), Neon.pink, enabled = s.cash >= e.fortifyCost())
             }
         } else {
             Text("Buy the ${e.city.name} safehouse: ${money(cost)}", color = Neon.text, fontSize = 12.sp)
@@ -284,6 +292,14 @@ private fun ContactsPanel(e: com.bewiz.druglord.game.Engine, s: com.bewiz.druglo
             Data.COP_HIRE, s.cop, Neon.purple, !s.cop && s.cash >= Data.COP_HIRE) { act(e.hireCop()) }
         ShopRow("Big Mike — street muscle", "+${Data.CREW_CAP_BONUS} stash room • better escapes • ${compact(Data.CREW_UPKEEP)}/day",
             Data.CREW_HIRE, s.crew, Neon.purple, !s.crew && s.cash >= Data.CREW_HIRE) { act(e.hireCrew()) }
+        ShopRow("The Chemist — product prep", "+${(Data.CHEMIST_BONUS * 100).toInt()}% on every sale • ${compact(Data.CHEMIST_UPKEEP)}/day",
+            Data.CHEMIST_HIRE, s.chemist, Neon.purple, !s.chemist && s.cash >= Data.CHEMIST_HIRE) { act(e.hireChemist()) }
+        ShopRow("Saul — crooked lawyer", "Bust fines halved • ${compact(Data.LAWYER_UPKEEP)}/day",
+            Data.LAWYER_HIRE, s.lawyer, Neon.purple, !s.lawyer && s.cash >= Data.LAWYER_HIRE) { act(e.hireLawyer()) }
+        ShopRow("Jesse — wheelman", "Travel 1 day faster • ${compact(Data.WHEELMAN_UPKEEP)}/day",
+            Data.WHEELMAN_HIRE, s.wheelman, Neon.purple, !s.wheelman && s.cash >= Data.WHEELMAN_HIRE) { act(e.hireWheelman()) }
+        ShopRow("Rico — the fence", "Sell anywhere at ${(Data.FENCE_RATE * 100).toInt()}% of street • ${compact(Data.FENCE_UPKEEP)}/day",
+            Data.FENCE_HIRE, s.fence, Neon.purple, !s.fence && s.cash >= Data.FENCE_HIRE) { act(e.hireFence()) }
     }
 }
 

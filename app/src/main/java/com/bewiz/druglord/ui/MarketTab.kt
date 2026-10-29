@@ -173,7 +173,11 @@ fun MarketTab(vm: GameViewModel) {
         if (selected >= 0) {
             val sg = Data.goods[selected]
             Text(
-                "${sg.name} — " + (if (e.available(s.city, selected)) "${money(e.price(s.city, selected).toLong())} • hold ${s.inventory[selected].qty}" else "not sold here"),
+                "${sg.name} — " + when {
+                    e.available(s.city, selected) -> "${money(e.price(s.city, selected).toLong())} • hold ${s.inventory[selected].qty}"
+                    s.fence -> "not sold here — Rico fences at ~${money(e.sellValue(selected, 1))}"
+                    else -> "not sold here"
+                },
                 color = Neon.dim, fontSize = 12.sp, fontFamily = Mono,
                 modifier = Modifier.padding(bottom = 8.dp),
             )

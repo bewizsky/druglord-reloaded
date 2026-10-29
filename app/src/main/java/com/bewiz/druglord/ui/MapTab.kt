@@ -149,7 +149,7 @@ fun MapTab(vm: GameViewModel, progress: Float) {
             val sel = selected
             Column(Modifier.weight(1f)) {
                 if (travel == null && sel != null && sel != s.city) {
-                    val days = Data.travelDays(s.city, sel)
+                    val days = vm.engine.travelDays(sel)
                     Text("Travel Time: $days day${if (days > 1) "s" else ""}", color = Neon.amber, fontSize = 12.sp, fontFamily = Mono, fontWeight = FontWeight.Bold)
                     Text("Debt keeps growing on the road.", color = Neon.dim, fontSize = 10.sp)
                 } else {
