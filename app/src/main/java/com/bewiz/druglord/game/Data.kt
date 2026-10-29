@@ -56,22 +56,22 @@ object Data {
     )
 
     val cities = listOf(
-        City("Miami", "MIA", 0.84f, 0.88f, 0.9, mapOf(0 to 0.7, 7 to 1.1),
+        City("Miami", "MIA", 0.885f, 0.875f, 0.9, mapOf(0 to 0.7, 7 to 1.1),
             "Neon nights, speedboats, and the shark's office on Ocean Drive.",
             bank = true, loanShark = true, guns = true),
-        City("New York", "NYC", 0.88f, 0.30f, 1.25, mapOf(1 to 0.8, 0 to 1.15, 3 to 1.15),
+        City("New York", "NYC", 0.905f, 0.335f, 1.25, mapOf(1 to 0.8, 0 to 1.15, 3 to 1.15),
             "Big money, bigger heat.", bank = true, loanShark = true),
-        City("Los Angeles", "LA", 0.10f, 0.62f, 1.0, mapOf(5 to 0.75, 3 to 0.8, 0 to 1.1),
+        City("Los Angeles", "LA", 0.10f, 0.55f, 1.0, mapOf(5 to 0.75, 3 to 0.8, 0 to 1.1),
             "Sunset Strip parties and fast cars.", garage = true),
-        City("Chicago", "CHI", 0.62f, 0.32f, 1.1, mapOf(6 to 1.25, 5 to 1.15),
+        City("Chicago", "CHI", 0.63f, 0.34f, 1.1, mapOf(6 to 1.25, 5 to 1.15),
             "Windy City. Old-school outfits run the docks.", garage = true),
-        City("Detroit", "DET", 0.71f, 0.25f, 0.8, mapOf(1 to 0.75, 6 to 0.8),
+        City("Detroit", "DET", 0.72f, 0.29f, 0.8, mapOf(1 to 0.75, 6 to 0.8),
             "Motor City. Cheap steel, cheaper loyalty.", guns = true, garage = true),
-        City("Houston", "HOU", 0.48f, 0.84f, 1.0, mapOf(0 to 0.8, 5 to 0.85),
+        City("Houston", "HOU", 0.53f, 0.77f, 1.0, mapOf(0 to 0.8, 5 to 0.85),
             "Border routes and oil money.", guns = true, garage = true),
-        City("Seattle", "SEA", 0.12f, 0.12f, 0.7, mapOf(4 to 0.6, 2 to 0.8, 0 to 1.3),
+        City("Seattle", "SEA", 0.115f, 0.09f, 0.7, mapOf(4 to 0.6, 2 to 0.8, 0 to 1.3),
             "Rain, grunge, and psychedelics."),
-        City("Atlanta", "ATL", 0.74f, 0.62f, 0.9, mapOf(3 to 1.2, 7 to 0.8, 2 to 1.15),
+        City("Atlanta", "ATL", 0.755f, 0.585f, 0.9, mapOf(3 to 1.2, 7 to 0.8, 2 to 1.15),
             "Club-scene capital of the South.", guns = true),
     )
 

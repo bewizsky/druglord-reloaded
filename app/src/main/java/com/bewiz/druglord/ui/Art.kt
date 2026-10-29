@@ -15,6 +15,7 @@ object Art {
     val police = R.drawable.art_police
     val shark = R.drawable.art_shark
     val deal = R.drawable.art_deal
+    val map = R.drawable.art_map
 
     fun rival(name: String) = when (name) {
         "Viper" -> R.drawable.art_viper

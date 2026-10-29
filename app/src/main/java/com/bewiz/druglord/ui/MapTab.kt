@@ -6,8 +6,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,7 +19,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,8 +33,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -56,81 +63,152 @@ fun MapTab(vm: GameViewModel, progress: Float) {
     val e = vm.engine
     var selected by remember { mutableStateOf<Int?>(null) }
     val travel = vm.travel
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(14.dp, 12.dp, 14.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                SectionTitle(if (travel != null) "En route to ${Data.cities[travel.to].name}" else "Choose your next move", Neon.cyan)
+                Text("CITY MAP", style = glow(Neon.amber, 13.sp, FontWeight.Black, 12f).copy(letterSpacing = 3.sp))
                 Text(
-                    if (travel != null) "${travel.days} day${if (travel.days > 1) "s" else ""} in transit. Debt keeps growing."
-                    else "Tap a city. Glowing rings mark market spikes (green) and crashes (red).",
-                    color = Neon.dim, fontSize = 12.sp,
+                    if (travel != null) "En route to ${Data.cities[travel.to].name} — ${travel.days} day${if (travel.days > 1) "s" else ""} in transit."
+                    else "Pick a city. Rings mark market spikes (green) and crashes (red).",
+                    color = Neon.dim, fontSize = 11.sp,
                 )
             }
             MenuButton(vm)
         }
         FinalDayCard(vm)
-        Box(Modifier.fillMaxWidth().aspectRatio(1.05f).padding(8.dp)) {
-            MapCanvas(vm, selected, { if (vm.travel == null) selected = it }, progress, Modifier.fillMaxSize())
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp)
+                .aspectRatio(1.5f)
+                .clip(RoundedCornerShape(14.dp))
+                .border(1.dp, Neon.amber.copy(alpha = 0.35f), RoundedCornerShape(14.dp)),
+        ) {
+            ArtImage(Art.map, Modifier.fillMaxSize())
+            MapOverlay(vm, selected, { if (vm.travel == null) selected = it }, progress, Modifier.fillMaxSize())
         }
-        val sel = selected
-        if (travel == null && sel != null && sel != s.city) {
-            val c = Data.cities[sel]
-            val days = Data.travelDays(s.city, sel)
-            val intel = s.intel[sel]
-            NeonCard(Modifier.fillMaxWidth().padding(horizontal = 14.dp), glowColor = Neon.cyan) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(c.name.uppercase(), style = glow(Neon.cyan, 18.sp, FontWeight.Black))
-                        Text(c.vibe, color = Neon.dim, fontSize = 12.sp)
+        Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp)) {
+            Column(Modifier.weight(0.40f).fillMaxSize().verticalScroll(rememberScrollState())) {
+                Text("DESTINATIONS", color = Neon.dim, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Spacer(Modifier.height(4.dp))
+                Data.cities.forEachIndexed { i, c ->
+                    val isSel = i == selected
+                    val isHere = i == s.city && travel == null
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isSel) Neon.amber else Color.Transparent)
+                            .border(1.dp, if (isHere) Neon.green.copy(alpha = 0.7f) else if (isSel) Neon.amber else Color(0xFF1E2C42), RoundedCornerShape(8.dp))
+                            .clickable { if (travel == null) selected = i }
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(
+                            Modifier
+                                .width(7.dp)
+                                .height(7.dp)
+                                .clip(CircleShape)
+                                .background(if (isSel) Color.Black else if (isHere) Neon.green else Neon.pink),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            c.name.uppercase(),
+                            color = if (isSel) Color.Black else Neon.text,
+                            fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp,
+                            maxLines = 1,
+                        )
                     }
-                    Chip("$days DAY${if (days > 1) "S" else ""}", Neon.amber)
                 }
-                Spacer(Modifier.height(8.dp))
-                val services = listOfNotNull(
-                    "Bank".takeIf { c.bank }, "Loan shark".takeIf { c.loanShark },
-                    "Guns".takeIf { c.guns }, "Garage".takeIf { c.garage }, "Hospital",
-                )
-                Text("Services: ${services.joinToString(" • ")}", color = Neon.text, fontSize = 12.sp)
-                Text("Police presence: ${"★".repeat((c.police * 3).toInt())}", color = Neon.red, fontSize = 12.sp)
-                s.events.filter { it.city == sel }.forEach {
-                    Text("${Data.goods[it.good].name}: ${if (it.mult > 1) "SPIKE x%.1f".format(it.mult) else "CRASH"}",
-                        color = if (it.mult > 1) Neon.green else Neon.red, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                }
-                s.rivals.filter { it.city == sel && it.jailDays == 0 }.forEach {
-                    Text("${it.name} is operating here", color = Color(it.color), fontSize = 12.sp)
-                }
-                if (intel != null) {
-                    Spacer(Modifier.height(6.dp))
-                    Text("Last intel: day ${intel.day}", color = Neon.dim, fontSize = 11.sp)
-                    Text(
-                        intel.prices.withIndex().filter { it.value > 0 }.joinToString("  ") { "${Data.goods[it.index].tag} ${compact(it.value.toLong())}" },
-                        color = Neon.text, fontSize = 11.sp, fontFamily = Mono,
-                    )
+            }
+            Column(Modifier.weight(0.60f).fillMaxSize().padding(start = 10.dp).verticalScroll(rememberScrollState())) {
+                val sel = selected
+                if (travel == null && sel != null && sel != s.city) {
+                    CityDetail(vm, sel)
+                } else if (travel == null && sel == s.city) {
+                    NeonCard(glowColor = Neon.green) {
+                        Text(Data.cities[s.city].name.uppercase(), style = glow(Neon.green, 15.sp, FontWeight.Black))
+                        Text("You are here. ${Data.cities[s.city].vibe}", color = Neon.dim, fontSize = 11.sp)
+                    }
                 } else {
-                    Text("No intel yet. Go and see.", color = Neon.dim, fontSize = 11.sp)
+                    NeonCard(glowColor = Neon.amber) {
+                        Text("PICK A DESTINATION", style = glow(Neon.amber, 13.sp, FontWeight.Black))
+                        Text(
+                            "Tap a city on the map or in the list to scope it out — prices you've seen, who's running it, and how hot the cops are.",
+                            color = Neon.dim, fontSize = 11.sp,
+                        )
+                    }
                 }
-                Spacer(Modifier.height(10.dp))
-                NeonButton(
-                    if (e.canTravel(sel)) "Travel ($days day${if (days > 1) "s" else ""})" else "Not enough days left",
-                    { vm.startTravel(sel); selected = null },
-                    Modifier.fillMaxWidth(), Neon.cyan, enabled = e.canTravel(sel), filled = true,
-                )
             }
-        } else if (travel == null) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NeonButton("Lay low (1 day)", { vm.layLow() }, Modifier.weight(1f), Neon.amber, enabled = s.day < Data.MAX_DAYS)
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(14.dp, 8.dp, 14.dp, 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val sel = selected
+            Column(Modifier.weight(1f)) {
+                if (travel == null && sel != null && sel != s.city) {
+                    val days = Data.travelDays(s.city, sel)
+                    Text("Travel Time: $days day${if (days > 1) "s" else ""}", color = Neon.amber, fontSize = 12.sp, fontFamily = Mono, fontWeight = FontWeight.Bold)
+                    Text("Debt keeps growing on the road.", color = Neon.dim, fontSize = 10.sp)
+                } else {
+                    Text("Travel Time: —", color = Neon.dim, fontSize = 12.sp, fontFamily = Mono)
+                    Text("Lay low to cut heat, heal up.", color = Neon.dim, fontSize = 10.sp)
+                }
             }
-            Text(
-                "Laying low cuts heat by 15 more, heals a little and lets the markets move, but costs a day of interest.",
-                color = Neon.dim, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            NeonButton("Lay low", { vm.layLow() }, color = Neon.amber, enabled = travel == null && s.day < Data.MAX_DAYS)
+            Spacer(Modifier.width(8.dp))
+            NeonButton(
+                "Travel",
+                { sel?.let { vm.startTravel(it); selected = null } },
+                color = Neon.amber, filled = true,
+                enabled = travel == null && sel != null && sel != s.city && e.canTravel(sel),
             )
         }
-        Spacer(Modifier.height(16.dp))
     }
 }
 
 @Composable
-private fun MapCanvas(vm: GameViewModel, selected: Int?, onSelect: (Int) -> Unit, progress: Float, modifier: Modifier) {
+private fun CityDetail(vm: GameViewModel, sel: Int) {
+    vm.tick
+    val s = vm.state ?: return
+    val c = Data.cities[sel]
+    val intel = s.intel[sel]
+    Column {
+        Text(c.name.uppercase(), style = glow(Neon.amber, 16.sp, FontWeight.Black))
+        Text(c.vibe, color = Neon.dim, fontSize = 11.sp)
+        Spacer(Modifier.height(6.dp))
+        val services = listOfNotNull(
+            "Bank".takeIf { c.bank }, "Loan shark".takeIf { c.loanShark },
+            "Guns".takeIf { c.guns }, "Garage".takeIf { c.garage }, "Hospital",
+        )
+        Text("Services: ${services.joinToString(" • ")}", color = Neon.text, fontSize = 11.sp)
+        Text("Police: ${"★".repeat((c.police * 3).toInt())}", color = Neon.red, fontSize = 11.sp)
+        s.events.filter { it.city == sel }.forEach {
+            Text(
+                "${Data.goods[it.good].name}: ${if (it.mult > 1) "SPIKE x%.1f".format(it.mult) else "CRASH"}",
+                color = if (it.mult > 1) Neon.green else Neon.red, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+            )
+        }
+        s.rivals.filter { it.city == sel && it.jailDays == 0 }.forEach {
+            Text("${it.name} is operating here", color = Color(it.color), fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(6.dp))
+        if (intel != null) {
+            Text("Last intel: day ${intel.day}", color = Neon.dim, fontSize = 10.sp)
+            Text(
+                intel.prices.withIndex().filter { it.value > 0 }.joinToString("  ") { "${Data.goods[it.index].tag} ${compact(it.value.toLong())}" },
+                color = Neon.text, fontSize = 10.sp, fontFamily = Mono,
+            )
+        } else {
+            Text("No intel yet. Go and see.", color = Neon.dim, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun MapOverlay(vm: GameViewModel, selected: Int?, onSelect: (Int) -> Unit, progress: Float, modifier: Modifier) {
     vm.tick
     val s = vm.state ?: return
     val travel = vm.travel
@@ -142,42 +220,36 @@ private fun MapCanvas(vm: GameViewModel, selected: Int?, onSelect: (Int) -> Unit
     Canvas(
         modifier.pointerInput(Unit) {
             detectTapGestures { tap ->
-                val pad = 28.dp.toPx()
                 val best = Data.cities.indices.minBy { i ->
                     val c = Data.cities[i]
-                    hypot(pad + c.x * (size.width - 2 * pad) - tap.x, pad + c.y * (size.height - 2 * pad) - tap.y)
+                    hypot(c.x * size.width - tap.x, c.y * size.height - tap.y)
                 }
                 val c = Data.cities[best]
-                val d = hypot(pad + c.x * (size.width - 2 * pad) - tap.x, pad + c.y * (size.height - 2 * pad) - tap.y)
-                if (d < 60.dp.toPx()) select(best)
+                val d = hypot(c.x * size.width - tap.x, c.y * size.height - tap.y)
+                if (d < 42.dp.toPx()) select(best)
             }
         },
     ) {
-        val pad = 28.dp.toPx()
-        fun pt(x: Float, y: Float) = Offset(pad + x * (size.width - 2 * pad), pad + y * (size.height - 2 * pad))
-        fun cityPt(i: Int) = pt(Data.cities[i].x, Data.cities[i].y)
-
-        val step = size.width / 14
-        for (i in 0..14) {
-            drawLine(Neon.cyan.copy(alpha = 0.05f), Offset(i * step, 0f), Offset(i * step, size.height), 1f)
-            drawLine(Neon.cyan.copy(alpha = 0.05f), Offset(0f, i * step), Offset(size.width, i * step), 1f)
+        fun cityPt(i: Int) = Offset(Data.cities[i].x * size.width, Data.cities[i].y * size.height)
+        fun plate(text: String, c: Offset, col: Color, big: Boolean = false) {
+            val style = TextStyle(color = Color.White, fontSize = if (big) 12.sp else 9.sp, fontWeight = FontWeight.Black)
+            val m = measurer.measure(text.uppercase(), style)
+            val pw = m.size.width + (if (big) 22 else 14).dp.toPx()
+            val ph = m.size.height + (if (big) 10 else 6).dp.toPx()
+            var lx = c.x - pw / 2
+            var ly = c.y - ph - 10.dp.toPx()
+            lx = lx.coerceIn(2f, size.width - pw - 2f)
+            ly = ly.coerceIn(2f, size.height - ph - 2f)
+            val r = Rect(lx, ly, lx + pw, ly + ph)
+            drawRoundRect(Color(0xE6101826), r.topLeft, androidx.compose.ui.geometry.Size(r.width, r.height), CornerRadius(8.dp.toPx()))
+            drawRoundRect(col.copy(alpha = 0.8f), r.topLeft, androidx.compose.ui.geometry.Size(r.width, r.height), CornerRadius(8.dp.toPx()), style = Stroke(1.dp.toPx()))
+            drawText(m, topLeft = Offset(lx + (pw - m.size.width) / 2, ly + (ph - m.size.height) / 2))
         }
-
-        val outline = Path().apply {
-            Data.usOutline.forEachIndexed { i, (x, y) ->
-                val p = pt(x, y)
-                if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y)
-            }
-            close()
-        }
-        drawPath(outline, Brush.verticalGradient(listOf(Color(0xFF151535), Color(0xFF0E0E22))))
-        drawPath(outline, Neon.cyan.copy(alpha = 0.12f), style = Stroke(10.dp.toPx()))
-        drawPath(outline, Neon.cyan.copy(alpha = 0.8f), style = Stroke(1.5.dp.toPx()))
 
         if (selected != null && selected != s.city && travel == null) {
             drawLine(
-                Neon.amber, cityPt(s.city), cityPt(selected), 3.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f), -dash),
+                Neon.amber, cityPt(s.city), cityPt(selected), 2.5.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 10f), -dash),
             )
         }
 
@@ -185,7 +257,7 @@ private fun MapCanvas(vm: GameViewModel, selected: Int?, onSelect: (Int) -> Unit
             val c = cityPt(ev.city)
             val col = if (ev.mult > 1) Neon.green else Neon.red
             val p = (pulse + ev.good * 0.13f) % 1f
-            drawCircle(col.copy(alpha = 0.5f * (1 - p)), 10.dp.toPx() + 22.dp.toPx() * p, c, style = Stroke(2.dp.toPx()))
+            drawCircle(col.copy(alpha = 0.55f * (1 - p)), 8.dp.toPx() + 20.dp.toPx() * p, c, style = Stroke(2.dp.toPx()))
         }
 
         Data.cities.forEachIndexed { i, city ->
@@ -195,26 +267,26 @@ private fun MapCanvas(vm: GameViewModel, selected: Int?, onSelect: (Int) -> Unit
             val col = when {
                 isHere -> Neon.green
                 isSel -> Neon.amber
-                else -> Neon.pink
+                else -> Color(0xFFFFD166)
             }
             if (isHere) {
-                drawCircle(Neon.green.copy(alpha = 1 - pulse), 8.dp.toPx() + 26.dp.toPx() * pulse, c, style = Stroke(2.dp.toPx()))
+                drawCircle(Neon.green.copy(alpha = 1 - pulse), 7.dp.toPx() + 22.dp.toPx() * pulse, c, style = Stroke(2.dp.toPx()))
             }
-            drawCircle(col.copy(alpha = 0.25f), 12.dp.toPx(), c)
-            drawCircle(col, 6.dp.toPx(), c)
-            drawCircle(Color.White, 2.5.dp.toPx(), c)
-            val label = measurer.measure(city.short, TextStyle(color = col, fontSize = 12.sp, fontWeight = FontWeight.Black))
-            val lx = (c.x - label.size.width / 2).coerceIn(0f, size.width - label.size.width)
-            drawText(label, topLeft = Offset(lx, c.y + 13.dp.toPx()))
+            if (isSel) {
+                drawCircle(Neon.amber.copy(alpha = 0.35f), 14.dp.toPx(), c)
+            }
+            drawCircle(Color(0xE6101826), 5.dp.toPx(), c)
+            drawCircle(col, 3.5.dp.toPx(), c)
+            if (isHere || isSel) plate(city.name, c, col, isSel)
         }
 
         s.rivals.forEachIndexed { idx, r ->
             if (r.jailDays > 0) return@forEachIndexed
             val c = cityPt(r.city)
             val ang = pulse * 2 * PI.toFloat() + idx * 2.1f
-            val p = c + Offset(cos(ang) * 18.dp.toPx(), sin(ang) * 18.dp.toPx())
-            drawCircle(Color(r.color).copy(alpha = 0.35f), 7.dp.toPx(), p)
-            drawCircle(Color(r.color), 4.dp.toPx(), p)
+            val p = c + Offset(cos(ang) * 14.dp.toPx(), sin(ang) * 14.dp.toPx())
+            drawCircle(Color(r.color).copy(alpha = 0.35f), 6.dp.toPx(), p)
+            drawCircle(Color(r.color), 3.5.dp.toPx(), p)
         }
 
         if (travel != null) {
@@ -239,9 +311,9 @@ private fun MapCanvas(vm: GameViewModel, selected: Int?, onSelect: (Int) -> Unit
             val ahead = bez((progress + 0.01f).coerceAtMost(1f))
             val behind = bez((progress - 0.01f).coerceAtLeast(0f))
             val angle = Math.toDegrees(atan2((ahead.y - behind.y).toDouble(), (ahead.x - behind.x).toDouble())).toFloat()
-            drawCircle(Neon.cyan.copy(alpha = 0.3f), 16.dp.toPx(), pos)
+            drawCircle(Neon.cyan.copy(alpha = 0.3f), 14.dp.toPx(), pos)
             rotate(angle, pos) {
-                val sz = 12.dp.toPx()
+                val sz = 11.dp.toPx()
                 val plane = Path().apply {
                     moveTo(pos.x + sz, pos.y)
                     lineTo(pos.x - sz * 0.7f, pos.y - sz * 0.75f)
