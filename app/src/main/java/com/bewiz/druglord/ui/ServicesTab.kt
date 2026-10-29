@@ -17,6 +17,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircle
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,14 +44,14 @@ import com.bewiz.druglord.game.Data
 
 private enum class AmountKind { DEPOSIT, WITHDRAW, REPAY, BORROW }
 
-private enum class Svc(val label: String, val color: Color) {
-    HOSPITAL("HOSPITAL", Neon.green),
-    BANK("BANK", Neon.cyan),
-    SHARK("SHARK", Neon.red),
-    GARAGE("GARAGE", Neon.purple),
-    ARMORY("ARMORY", Neon.amber),
-    ESTATE("ESTATE", Neon.pink),
-    FIXERS("FIXERS", Neon.purple),
+private enum class Svc(val label: String, val color: Color, val icon: ImageVector?, val glyph: String = "") {
+    HOSPITAL("HOSPITAL", Neon.green, Icons.Filled.AddCircle),
+    BANK("BANK", Neon.cyan, Icons.Filled.Lock),
+    SHARK("SHARK", Neon.red, Icons.Filled.Warning),
+    GARAGE("GARAGE", Neon.purple, Icons.Filled.Build),
+    ARMORY("ARMORY", Neon.amber, null, "☠"),
+    ESTATE("ESTATE", Neon.pink, Icons.Filled.Home),
+    FIXERS("FIXERS", Neon.purple, Icons.Filled.Phone),
 }
 
 @Composable
@@ -84,14 +93,22 @@ fun ServicesTab(vm: GameViewModel) {
                         .background(if (active) Neon.amber else Color(0xFF101826))
                         .border(1.dp, if (active) Neon.amber else t.color.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
                         .clickable { svc = t }
-                        .padding(vertical = 8.dp),
+                        .padding(vertical = 5.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        t.label,
-                        color = if (active) Color.Black else if (open) t.color else Neon.dim,
-                        fontSize = 8.5.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp,
-                    )
+                    val tint = if (active) Color.Black else if (open) t.color else Neon.dim
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (t.icon != null) {
+                            Icon(t.icon, t.label, tint = tint, modifier = Modifier.size(13.dp))
+                        } else {
+                            Text(t.glyph, color = tint, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                        }
+                        Text(
+                            t.label,
+                            color = tint,
+                            fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp,
+                        )
+                    }
                 }
             }
         }
