@@ -184,10 +184,11 @@ private fun CityDetail(vm: GameViewModel, sel: Int) {
             "Guns".takeIf { c.guns }, "Garage".takeIf { c.garage }, "Hospital",
         )
         Text("Services: ${services.joinToString(" • ")}", color = Neon.text, fontSize = 11.sp)
+        if (s.safehouses.contains(sel)) Text("SAFEHOUSE OWNED", color = Neon.purple, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
         Text("Police: ${"★".repeat((c.police * 3).toInt())}", color = Neon.red, fontSize = 11.sp)
         s.events.filter { it.city == sel }.forEach {
             Text(
-                "${Data.goods[it.good].name}: ${if (it.mult > 1) "SPIKE x%.1f".format(it.mult) else "CRASH"}",
+                "${Data.goods[it.good].name}: ${if (it.mult > 1) "HEATWAVE x%.1f".format(it.mult) else "DROUGHT"} — ${it.daysLeft}d left",
                 color = if (it.mult > 1) Neon.green else Neon.red, fontSize = 11.sp, fontWeight = FontWeight.Bold,
             )
         }

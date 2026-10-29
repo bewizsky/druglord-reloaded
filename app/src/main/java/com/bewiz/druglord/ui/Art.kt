@@ -20,6 +20,8 @@ object Art {
     val bank = R.drawable.art_bank
     val garage = R.drawable.art_garage
     val gunshop = R.drawable.art_gunshop
+    val estate = R.drawable.art_estate
+    val contacts = R.drawable.art_contacts
 
     fun good(i: Int) = when (i) {
         0 -> R.drawable.art_good_coke
@@ -53,7 +55,10 @@ object Art {
                 rivals.getOrNull(e.rival)?.let { rival(it.name) } ?: shark
         }
         is Encounter.Offer -> when (e.kind) {
-            com.bewiz.druglord.game.OfferKind.DEAL, com.bewiz.druglord.game.OfferKind.INTEL -> deal
+            com.bewiz.druglord.game.OfferKind.DEAL, com.bewiz.druglord.game.OfferKind.INTEL,
+            com.bewiz.druglord.game.OfferKind.HOTMERCH -> deal
+            com.bewiz.druglord.game.OfferKind.SNITCH -> contacts
+            com.bewiz.druglord.game.OfferKind.MULE -> R.drawable.art_veh_van
             else -> player
         }
         else -> player

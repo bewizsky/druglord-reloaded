@@ -14,7 +14,7 @@ import kotlin.random.Random
 enum class FightKind { COPS, RIVAL, SHARK }
 enum class FightAction { FIGHT, RUN, PAY, SURRENDER }
 enum class Outcome { WON, ESCAPED, PAID, BUSTED, DIED }
-enum class OfferKind { DEAL, INTEL, VEHICLE, WEAPON, ARMOR }
+enum class OfferKind { DEAL, INTEL, VEHICLE, WEAPON, ARMOR, SNITCH, HOTMERCH, MULE }
 
 sealed class Encounter {
     abstract val title: String
@@ -41,6 +41,7 @@ sealed class Encounter {
         val qty: Int = 0,
         val item: Int = -1,
         val rival: Int = -1,
+        val payout: Long = 0,
     ) : Encounter()
 
     data class Notice(override val title: String, val text: String, val tone: Int) : Encounter()
@@ -111,7 +112,7 @@ class Engine(val s: GameState, private val rng: Random = Random.Default) {
 
     fun available(c: Int, g: Int) = s.markets[c][g].available
     fun used() = s.inventory.sumOf { it.qty }
-    fun capacity() = Data.vehicles[s.vehicle].capacity
+    fun capacity() = Data.vehicles[s.vehicle].capacity + if (s.crew) Data.CREW_CAP_BONUS else 0
     fun free() = capacity() - used()
 
     private fun slip(g: Int, qty: Int) = 0.10 * qty / Data.goods[g].liquidity
@@ -205,7 +206,8 @@ class Engine(val s: GameState, private val rng: Random = Random.Default) {
         s.day++
         if (s.debt > 0) s.debt = (s.debt * (1 + Data.DEBT_RATE)).roundToLong()
         s.bank = (s.bank * (1 + Data.BANK_RATE)).toLong()
-        s.heat = max(0, s.heat - 6)
+        s.heat = max(0, s.heat - 6 - if (s.cop) Data.COP_HEAT_DROP else 0)
+        chargeUpkeep()
         for (c in s.markets) for (m in c) {
             m.drift = (m.drift * 0.75 + gauss(rng) * 0.22).coerceIn(-0.7, 0.7)
             m.pressure *= 0.55
@@ -225,7 +227,7 @@ class Engine(val s: GameState, private val rng: Random = Random.Default) {
         if (s.events.any { it.city == c && it.good == g }) return
         val spike = rng.nextBoolean()
         val mult = if (spike) 2.5 + rng.nextDouble() * 2.0 else 0.2 + rng.nextDouble() * 0.25
-        s.events.add(MarketEvent(c, g, mult, 1 + rng.nextInt(3)))
+        s.events.add(MarketEvent(c, g, mult, 2 + rng.nextInt(4)))
         val cn = Data.cities[c].name
         val gn = Data.goods[g].name
         news(if (spike) Narrative.spike(cn, gn, rng) else Narrative.crash(cn, gn, rng), "market")
@@ -237,6 +239,14 @@ class Engine(val s: GameState, private val rng: Random = Random.Default) {
         val d = Data.travelDays(s.city, dest)
         repeat(d) { advanceDay() }
         s.city = dest
+        s.mule?.let { m ->
+            if (m.dest == dest) {
+                s.cash += m.payout
+                s.heat = min(100, s.heat + 8)
+                news("Mule job complete. The package changes hands and you pocket ${Narrative.fmt(m.payout)}.", "info")
+                s.mule = null
+            }
+        }
         recordIntel()
         updatePeak()
         return d
@@ -244,9 +254,25 @@ class Engine(val s: GameState, private val rng: Random = Random.Default) {
 
     fun layLow() {
         advanceDay()
-        s.heat = max(0, s.heat - 15)
-        s.health = min(100, s.health + 5)
+        val home = s.safehouses.contains(s.city)
+        s.heat = max(0, s.heat - 15 - if (home) 8 else 0)
+        s.health = min(100, s.health + 5 + if (home) 3 else 0)
         recordIntel()
+    }
+
+    fun upkeepCost(): Long = (if (s.cop) Data.COP_UPKEEP else 0L) + (if (s.crew) Data.CREW_UPKEEP else 0L)
+
+    private fun chargeUpkeep() {
+        val upkeep = upkeepCost()
+        if (upkeep == 0L) return
+        if (s.cash >= upkeep) {
+            s.cash -= upkeep
+        } else {
+            if (s.cop) news("Sgt. Dray went cold — you couldn't make payroll.", "police")
+            if (s.crew) news("Big Mike moved on. No pay, no muscle.", "rival")
+            s.cop = false
+            s.crew = false
+        }
     }
 
     fun rollArrival(quiet: Boolean = false): List<Encounter> {
@@ -254,6 +280,7 @@ class Engine(val s: GameState, private val rng: Random = Random.Default) {
         val factor = if (quiet) 0.35 else 1.0
         val carrying = used() > 0 || s.cash > 5000
         var copChance = (0.06 + s.heat / 140.0) * city.police * factor
+        if (s.cop) copChance *= 0.5
         if (!carrying) copChance /= 3
         if (rng.nextDouble() < copChance) {
             val n = (1 + rng.nextInt(1 + s.heat / 20)).coerceAtMost(6)
@@ -292,7 +319,7 @@ class Engine(val s: GameState, private val rng: Random = Random.Default) {
     }
 
     private fun randomHappening(): Encounter? {
-        return when (rng.nextInt(5)) {
+        return when (rng.nextInt(8)) {
             0 -> {
                 val g = rng.nextInt(Data.goods.size)
                 val qty = min(free(), 3 + rng.nextInt(12))
@@ -313,6 +340,15 @@ class Engine(val s: GameState, private val rng: Random = Random.Default) {
                 Encounter.Offer(OfferKind.VEHICLE, "Hot wheels", "A guy is selling a '${Data.vehicles[v].name}' (${Data.vehicles[v].capacity} units) with no questions asked.", price, item = v)
             }
             3 -> {
+                if (rng.nextBoolean()) {
+                    // Snitch
+                    val cost = 700L + s.day * 70L
+                    val r = s.rivals.maxByOrNull { it.cash }
+                    return Encounter.Offer(OfferKind.SNITCH, "A snitch whispers",
+                        "A twitchy informant knows every price in every city" +
+                            (if (r != null) " — and where ${r.name} keeps the money." else "."),
+                        cost, rival = r?.let { s.rivals.indexOf(it) } ?: -1)
+                }
                 if (s.weapons.size >= Data.MAX_WEAPONS) {
                     if (s.armor) return null
                     Encounter.Offer(OfferKind.ARMOR, "Body armor", "A pawnshop owner offers you a Kevlar vest, cheap.", Data.ARMOR_COST / 2)
@@ -321,6 +357,28 @@ class Engine(val s: GameState, private val rng: Random = Random.Default) {
                     val price = (Data.weapons[w].cost * 0.6).toLong()
                     Encounter.Offer(OfferKind.WEAPON, "Back-alley arms", "A dealer opens a trunk: a ${Data.weapons[w].name}, serial number filed off.", price, item = w)
                 }
+            }
+            5 -> {
+                // Hot merchandise
+                val g = rng.nextInt(Data.goods.size)
+                val qty = min(free(), (Data.goods[g].liquidity * (0.6 + rng.nextDouble() * 0.6)).roundToInt())
+                if (qty <= 0) return null
+                val unit = (estimate(s.city, g) * 0.4).roundToLong().coerceAtLeast(1)
+                Encounter.Offer(OfferKind.HOTMERCH, "Hot merchandise",
+                    "A nervous dealer dumps $qty units of ${Data.goods[g].name} at 40% of street. It's definitely stolen — could be cut.",
+                    unit * qty, good = g, qty = qty)
+            }
+            6 -> {
+                // Mule job
+                if (s.mule != null || free() < 10) return null
+                val dest = Data.cities.indices.filter { it != s.city }.random(rng)
+                val g = rng.nextInt(Data.goods.size)
+                val qty = min(free(), 10 + rng.nextInt(20))
+                if (qty <= 0) return null
+                val payout = (1500 + s.day * 120 + Data.travelDays(s.city, dest) * 500).toLong()
+                Encounter.Offer(OfferKind.MULE, "Mule job",
+                    "A fixer needs $qty units of ${Data.goods[g].name} carried to ${Data.cities[dest].name}. Pays ${Narrative.fmt(payout)} on delivery. Get busted and the job's blown.",
+                    0, good = g, qty = qty, item = dest, payout = payout)
             }
             else -> {
                 val c = Data.cities.indices.filter { it != s.city }.random(rng)
@@ -354,7 +412,7 @@ class Engine(val s: GameState, private val rng: Random = Random.Default) {
                 s.heat = min(100, s.heat + 3)
             }
             FightAction.RUN -> {
-                val p = (0.40 + Data.vehicles[s.vehicle].escape - enemies * 0.04).coerceIn(0.1, 0.85)
+                val p = (0.40 + Data.vehicles[s.vehicle].escape + if (s.crew) Data.CREW_ESCAPE else 0.0 - enemies * 0.04).coerceIn(0.1, 0.85)
                 if (rng.nextDouble() < p) outcome = Outcome.ESCAPED else log += "You can't shake them!"
             }
             FightAction.PAY -> {
@@ -442,9 +500,22 @@ class Engine(val s: GameState, private val rng: Random = Random.Default) {
                 s.busts++
                 val fine = s.cash / 4
                 s.cash -= fine
-                s.inventory.forEach { it.qty = 0; it.avgCost = 0.0 }
+                if (s.mule != null) {
+                    s.mule = null
+                    news("The mule job is blown — the fixer lost the package to the bust.", "info")
+                }
+                if (s.safehouses.contains(s.city)) {
+                    s.inventory.forEach { h ->
+                        val saved = h.qty / 2
+                        h.qty = saved
+                        if (saved == 0) h.avgCost = 0.0
+                    }
+                    text = "Busted, but your safehouse crew moved half the stash before the raid. Fine: ${Narrative.fmt(fine)}."
+                } else {
+                    s.inventory.forEach { it.qty = 0; it.avgCost = 0.0 }
+                    text = "Busted. They seize your entire stash and fine you ${Narrative.fmt(fine)}. You're back on the street by morning."
+                }
                 s.heat = 0
-                text = "Busted. They seize your entire stash and fine you ${Narrative.fmt(fine)}. You're back on the street by morning."
             }
             Outcome.DIED -> {
                 s.gameOver = true
@@ -494,7 +565,65 @@ class Engine(val s: GameState, private val rng: Random = Random.Default) {
                 s.armor = true
                 return null
             }
+            OfferKind.SNITCH -> {
+                s.cash -= o.price
+                Data.cities.indices.forEach { recordIntel(it) }
+                if (o.rival >= 0) {
+                    val r = s.rivals[o.rival]
+                    news("Snitch: ${r.name} is holding ~${Narrative.fmt(r.cash)} in ${Data.cities[r.city].name}.", "rival")
+                }
+                return null
+            }
+            OfferKind.HOTMERCH -> {
+                if (free() < o.qty) return "Not enough room in your ${Data.vehicles[s.vehicle].name}."
+                s.cash -= o.price
+                var got = o.qty
+                if (rng.nextDouble() < 0.35) {
+                    got = (o.qty * 0.6).roundToInt().coerceAtLeast(1)
+                    news("The merch was cut — $got of $o.qty units were any good.", "market")
+                }
+                val h = s.inventory[o.good]
+                h.avgCost = (h.avgCost * h.qty + o.price) / (h.qty + got)
+                h.qty += got
+                s.heat = min(100, s.heat + 12)
+                return null
+            }
+            OfferKind.MULE -> {
+                if (s.mule != null) return "You're already carrying a package."
+                if (free() < o.qty) return "Not enough room for the package."
+                s.inventory[o.good].qty += o.qty
+                s.mule = MuleJob(o.item, o.good, o.qty, o.payout)
+                s.heat = min(100, s.heat + 5)
+                return null
+            }
         }
+    }
+
+    fun safehouseCost(c: Int): Long = (14000 + Data.cities[c].police * 16000).toLong()
+
+    fun buySafehouse(): String? {
+        if (s.safehouses.contains(s.city)) return "You already own a safehouse here."
+        val cost = safehouseCost(s.city)
+        if (cost > s.cash) return "Not enough cash."
+        s.cash -= cost
+        s.safehouses += s.city
+        return null
+    }
+
+    fun hireCop(): String? {
+        if (s.cop) return "Sgt. Dray is already on your payroll."
+        if (Data.COP_HIRE > s.cash) return "Not enough cash."
+        s.cash -= Data.COP_HIRE
+        s.cop = true
+        return null
+    }
+
+    fun hireCrew(): String? {
+        if (s.crew) return "Big Mike already rolls with you."
+        if (Data.CREW_HIRE > s.cash) return "Not enough cash."
+        s.cash -= Data.CREW_HIRE
+        s.crew = true
+        return null
     }
 
     fun deposit(a: Long) { val v = a.coerceIn(0, s.cash); s.cash -= v; s.bank += v }

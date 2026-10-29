@@ -5,6 +5,9 @@ import com.bewiz.druglord.game.Data
 import com.bewiz.druglord.game.Encounter
 import com.bewiz.druglord.game.Engine
 import com.bewiz.druglord.game.FightAction
+import com.bewiz.druglord.game.FightKind
+import com.bewiz.druglord.game.OfferKind
+import com.bewiz.druglord.game.Outcome
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -58,6 +61,56 @@ class EngineTest {
                 assertTrue(s.health in 0..100)
             }
         }
+    }
+
+    @Test
+    fun safehouseProtectsHalfTheStashOnBust() {
+        val s = Engine.newGame(Random(7))
+        val e = Engine(s, Random(7))
+        s.cash = 100000
+        assertEquals(null, e.buySafehouse())
+        s.inventory[0].qty = 100
+        val f = Encounter.Fight(FightKind.COPS, "POLICE!", "test", 1, 1, 0)
+        val r = e.resolveFight(f, FightAction.SURRENDER)
+        assertEquals(Outcome.BUSTED, r.fight.outcome)
+        assertEquals(50, s.inventory[0].qty)
+    }
+
+    @Test
+    fun muleJobPaysOnDeliveryAndFailsOnBust() {
+        val s = Engine.newGame(Random(8))
+        val e = Engine(s, Random(8))
+        val dest = Data.cities.indices.first { e.canTravel(it) }
+        s.cash = 100000
+        val offer = Encounter.Offer(OfferKind.MULE, "Mule job", "test", 0, good = 0, qty = 10, item = dest, payout = 5000)
+        assertEquals(null, e.acceptOffer(offer))
+        assertEquals(10, s.inventory[0].qty)
+        val cashBefore = s.cash
+        e.travel(dest)
+        assertTrue(s.cash >= cashBefore + 5000)
+        assertEquals(null, s.mule)
+        // second job busted en route
+        s.day = 1
+        s.city = Data.HOME
+        e.acceptOffer(offer)
+        val f = Encounter.Fight(FightKind.COPS, "POLICE!", "test", 1, 1, 0)
+        e.resolveFight(f, FightAction.SURRENDER)
+        assertEquals(null, s.mule)
+    }
+
+    @Test
+    fun fixersChargeUpkeepAndWalkWhenBroke() {
+        val s = Engine.newGame(Random(9))
+        val e = Engine(s, Random(9))
+        s.cash = 10000
+        e.hireCop()
+        e.hireCrew()
+        assertTrue(s.cop && s.crew)
+        val cap = e.capacity()
+        assertEquals(Data.vehicles[s.vehicle].capacity + Data.CREW_CAP_BONUS, cap)
+        s.cash = 0
+        e.advanceDay()
+        assertTrue(!s.cop && !s.crew)
     }
 
     @Test

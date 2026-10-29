@@ -43,6 +43,13 @@ object Data {
     const val HEAL_COST_PER_HP = 300L
     const val MAX_WEAPONS = 3
     const val HOME = 0
+    const val COP_HIRE = 3000L
+    const val COP_UPKEEP = 300L
+    const val COP_HEAT_DROP = 5
+    const val CREW_HIRE = 2000L
+    const val CREW_UPKEEP = 150L
+    const val CREW_CAP_BONUS = 25
+    const val CREW_ESCAPE = 0.06
 
     val goods = listOf(
         Good("Cocaine", "COKE", 15000, 29000, 40, 0.75, 0xFFE8F1FF),

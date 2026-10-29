@@ -17,6 +17,9 @@ data class MarketGood(
 data class MarketEvent(val city: Int, val good: Int, val mult: Double, var daysLeft: Int)
 
 @Serializable
+data class MuleJob(val dest: Int, val good: Int, val qty: Int, val payout: Long)
+
+@Serializable
 data class Intel(val day: Int, val prices: List<Int>)
 
 @Serializable
@@ -63,4 +66,8 @@ data class GameState(
     var busts: Int = 0,
     var seed: Long? = null,
     var dailyKey: String? = null,
+    val safehouses: MutableList<Int> = mutableListOf(),
+    var cop: Boolean = false,
+    var crew: Boolean = false,
+    var mule: MuleJob? = null,
 )

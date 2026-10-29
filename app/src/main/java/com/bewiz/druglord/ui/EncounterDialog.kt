@@ -102,18 +102,34 @@ fun EncounterDialog(vm: GameViewModel, enc: Encounter) {
                 when (enc) {
                     is Encounter.Fight -> FightContent(vm, enc, color)
                     is Encounter.Offer -> {
+                        val kind = enc.kind
                         Text(enc.text, color = Neon.text, fontSize = 14.sp)
                         Spacer(Modifier.height(10.dp))
-                        if (enc.kind == com.bewiz.druglord.game.OfferKind.DEAL) {
+                        if (kind == com.bewiz.druglord.game.OfferKind.DEAL || kind == com.bewiz.druglord.game.OfferKind.HOTMERCH) {
                             val unit = enc.price / enc.qty
                             val street = vm.engine.estimate(s.city, enc.good)
                             Text("${enc.qty} ${Data.goods[enc.good].name} at ${money(unit)}/unit (street ~${money(street.toLong())})",
                                 color = Neon.dim, fontSize = 12.sp, fontFamily = Mono)
                         }
-                        Text("Price: ${money(enc.price)}", style = glow(Neon.amber, 18.sp).copy(fontFamily = Mono))
+                        if (kind == com.bewiz.druglord.game.OfferKind.MULE) {
+                            Text("Deliver ${enc.qty} ${Data.goods[enc.good].name} to ${Data.cities[enc.item].name}",
+                                color = Neon.dim, fontSize = 12.sp, fontFamily = Mono)
+                            Text("Payout: ${money(enc.payout)}", style = glow(Neon.green, 18.sp).copy(fontFamily = Mono))
+                        } else {
+                            Text("Price: ${money(enc.price)}", style = glow(Neon.amber, 18.sp).copy(fontFamily = Mono))
+                        }
                         Spacer(Modifier.height(12.dp))
-                        OptionRow(1, "Take the deal", "(Cost ${compact(enc.price)})", Neon.amber, filled = true,
-                            enabled = s.cash >= enc.price) { vm.acceptOffer() }
+                        val (label, tag, enabled) = when (kind) {
+                            com.bewiz.druglord.game.OfferKind.SNITCH ->
+                                Triple("Pay the snitch", "(Cost ${compact(enc.price)})", s.cash >= enc.price)
+                            com.bewiz.druglord.game.OfferKind.HOTMERCH ->
+                                Triple("Buy the merch", "(Cost ${compact(enc.price)} • risky)", s.cash >= enc.price)
+                            com.bewiz.druglord.game.OfferKind.MULE ->
+                                Triple("Take the job", "(Pays ${compact(enc.payout)} in ${Data.cities[enc.item].name})", vm.engine.free() >= enc.qty)
+                            else ->
+                                Triple("Take the deal", "(Cost ${compact(enc.price)})", s.cash >= enc.price)
+                        }
+                        OptionRow(1, label, tag, Neon.amber, filled = true, enabled = enabled) { vm.acceptOffer() }
                         Spacer(Modifier.height(6.dp))
                         OptionRow(2, "Walk away", "(Keep control)", Neon.dim) { vm.dismissEncounter() }
                     }

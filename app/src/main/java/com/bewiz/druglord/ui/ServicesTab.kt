@@ -41,6 +41,8 @@ private enum class Svc(val label: String, val color: Color) {
     SHARK("SHARK", Neon.red),
     GARAGE("GARAGE", Neon.purple),
     ARMORY("ARMORY", Neon.amber),
+    ESTATE("ESTATE", Neon.pink),
+    FIXERS("FIXERS", Neon.purple),
 }
 
 @Composable
@@ -61,6 +63,7 @@ fun ServicesTab(vm: GameViewModel) {
         Svc.SHARK -> c.loanShark
         Svc.GARAGE -> c.garage
         Svc.ARMORY -> c.guns
+        Svc.ESTATE, Svc.FIXERS -> true
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(14.dp, 12.dp, 14.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -99,6 +102,8 @@ fun ServicesTab(vm: GameViewModel) {
                 Svc.SHARK -> Art.shark
                 Svc.GARAGE -> Art.garage
                 Svc.ARMORY -> Art.gunshop
+                Svc.ESTATE -> Art.estate
+                Svc.FIXERS -> Art.contacts
             }
             Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(14.dp))) {
                 ArtImage(art, Modifier.fillMaxSize())
@@ -118,6 +123,8 @@ fun ServicesTab(vm: GameViewModel) {
                         Svc.SHARK -> "THE SHARK'S OFFICE"
                         Svc.GARAGE -> "CHOP SHOP"
                         Svc.ARMORY -> "GUN SHOP"
+                        Svc.ESTATE -> "HIGH-RISE HIDEOUT"
+                        Svc.FIXERS -> "THE NETWORK"
                     },
                     style = glow(svc.color, 22.sp, FontWeight.Black, 26f),
                     modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
@@ -130,6 +137,8 @@ fun ServicesTab(vm: GameViewModel) {
                 Svc.SHARK -> SharkPanel(vm, e, s, c.loanShark) { dialog = it }
                 Svc.GARAGE -> GaragePanel(vm, e, s, c.garage, ::act)
                 Svc.ARMORY -> ArmoryPanel(vm, e, s, c.guns, ::act)
+                Svc.ESTATE -> EstatePanel(e, s, ::act)
+                Svc.FIXERS -> ContactsPanel(e, s, ::act)
             }
         }
     }
@@ -241,6 +250,40 @@ private fun ArmoryPanel(vm: GameViewModel, e: com.bewiz.druglord.game.Engine, s:
             Spacer(Modifier.height(6.dp))
             Text("No gun shop here. Try Miami, Detroit, Houston, or Atlanta.", color = Neon.dim, fontSize = 12.sp)
         }
+    }
+}
+
+@Composable
+private fun EstatePanel(e: com.bewiz.druglord.game.Engine, s: com.bewiz.druglord.game.GameState, act: (String?) -> Unit) {
+    NeonCard(Modifier.fillMaxWidth(), Neon.pink) {
+        val cost = e.safehouseCost(s.city)
+        Text("Safehouses: ${s.safehouses.size} owned. Perks per city: half your stash survives a bust, and laying low sheds extra heat (+8) and heals faster (+3).",
+            color = Neon.text, fontSize = 12.sp)
+        Spacer(Modifier.height(8.dp))
+        if (s.safehouses.contains(s.city)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Chip("OWNED HERE", Neon.pink)
+                Spacer(Modifier.width(8.dp))
+                Text("Your crew watches this one.", color = Neon.dim, fontSize = 11.sp)
+            }
+        } else {
+            Text("Buy the ${e.city.name} safehouse: ${money(cost)}", color = Neon.text, fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            NeonButton("Buy safehouse — ${compact(cost)}", { act(e.buySafehouse()) }, Modifier.fillMaxWidth(), Neon.pink,
+                enabled = s.cash >= cost, filled = true)
+        }
+    }
+}
+
+@Composable
+private fun ContactsPanel(e: com.bewiz.druglord.game.Engine, s: com.bewiz.druglord.game.GameState, act: (String?) -> Unit) {
+    NeonCard(Modifier.fillMaxWidth(), Neon.purple) {
+        Text("Fixers take a daily cut — ${money(e.upkeepCost())}/day now. Miss payroll and they walk.",
+            color = Neon.text, fontSize = 12.sp)
+        ShopRow("Sgt. Dray — dirty cop", "-${Data.COP_HEAT_DROP} heat daily • half police attention • ${compact(Data.COP_UPKEEP)}/day",
+            Data.COP_HIRE, s.cop, Neon.purple, !s.cop && s.cash >= Data.COP_HIRE) { act(e.hireCop()) }
+        ShopRow("Big Mike — street muscle", "+${Data.CREW_CAP_BONUS} stash room • better escapes • ${compact(Data.CREW_UPKEEP)}/day",
+            Data.CREW_HIRE, s.crew, Neon.purple, !s.crew && s.cash >= Data.CREW_HIRE) { act(e.hireCrew()) }
     }
 }
 
