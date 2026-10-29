@@ -59,7 +59,7 @@ fun MarketTab(vm: GameViewModel) {
     var trade by remember { mutableStateOf<Trade?>(null) }
     var selected by remember(s.city, s.day) { mutableIntStateOf(-1) }
     Box(Modifier.fillMaxSize()) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 84.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 130.dp)) {
         item {
             Box(Modifier.fillMaxWidth().padding(14.dp, 12.dp, 14.dp, 4.dp).height(150.dp).clip(RoundedCornerShape(14.dp))) {
                 ArtImage(Art.deal, Modifier.fillMaxSize())
@@ -75,7 +75,7 @@ fun MarketTab(vm: GameViewModel) {
         item { FinalDayCard(vm) }
         item {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 6.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(46.dp))
+                Spacer(Modifier.width(54.dp))
                 Text("ITEM", color = Neon.dim, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
                 Text("PRICE", color = Neon.dim, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, textAlign = TextAlign.End, modifier = Modifier.width(56.dp))
                 Text("STOCK", color = Neon.dim, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, textAlign = TextAlign.End, modifier = Modifier.width(40.dp))
@@ -120,14 +120,11 @@ fun MarketTab(vm: GameViewModel) {
                 ) {
                     val gc = Color(good.color)
                     Box(
-                        Modifier.width(38.dp)
+                        Modifier.width(44.dp).height(36.dp)
                             .clip(RoundedCornerShape(7.dp))
-                            .background(gc.copy(alpha = 0.14f))
-                            .border(1.dp, gc.copy(alpha = 0.7f), RoundedCornerShape(7.dp))
-                            .padding(vertical = 5.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { Text(good.tag, style = glow(gc, 10.sp, FontWeight.Black, 8f), fontFamily = Mono) }
-                    Spacer(Modifier.width(8.dp))
+                            .border(1.dp, gc.copy(alpha = 0.6f), RoundedCornerShape(7.dp)),
+                    ) { ArtImage(Art.good(g), Modifier.fillMaxSize()) }
+                    Spacer(Modifier.width(10.dp))
                     Text(good.name, color = if (selected == g) Neon.amber else Neon.text, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
                     Text(
                         if (avail) money(price.toLong()) else "—",
@@ -169,7 +166,10 @@ fun MarketTab(vm: GameViewModel) {
             }
         }
     }
-    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(14.dp)) {
+    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(18.dp).background(
+            Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF05080F)))))
+        Column(Modifier.fillMaxWidth().background(Color(0xFF05080F)).padding(14.dp).padding(top = 0.dp)) {
         if (selected >= 0) {
             val sg = Data.goods[selected]
             Text(
@@ -187,6 +187,7 @@ fun MarketTab(vm: GameViewModel) {
                 "Sell", { trade = Trade(selected, false) }, Modifier.weight(1f), Neon.pink,
                 enabled = selected >= 0 && s.inventory[selected].qty > 0,
             )
+        }
         }
     }
     }

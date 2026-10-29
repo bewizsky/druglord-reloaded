@@ -21,6 +21,17 @@ object Art {
     val garage = R.drawable.art_garage
     val gunshop = R.drawable.art_gunshop
 
+    fun good(i: Int) = when (i) {
+        0 -> R.drawable.art_good_coke
+        1 -> R.drawable.art_good_hrn
+        2 -> R.drawable.art_good_lsd
+        3 -> R.drawable.art_good_mdma
+        4 -> R.drawable.art_good_shrm
+        5 -> R.drawable.art_good_weed
+        6 -> R.drawable.art_good_spd
+        else -> R.drawable.art_good_lude
+    }
+
     fun vehicle(i: Int) = when (i) {
         2 -> R.drawable.art_veh_muscle
         3 -> R.drawable.art_veh_van
