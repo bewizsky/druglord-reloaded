@@ -33,12 +33,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -147,15 +149,27 @@ private fun Hud(vm: GameViewModel, s: GameState) {
             }
         }
         Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatBar("HEALTH", s.health / 100f, if (s.health < 40) Neon.red else Neon.green, "${s.health}", Modifier.weight(1f))
-            StatBar(
-                "HEAT", s.heat / 100f,
-                if (s.heat >= 60) Neon.red.copy(alpha = heatPulse) else Neon.amber, "${s.heat}",
-                Modifier.weight(1f),
-            )
-            StatBar("STASH", e.used() / e.capacity().toFloat(), Neon.purple, "${e.used()}/${e.capacity()}", Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            IconStat("$", Neon.green, "MONEY", compact(s.cash))
+            IconStat("$", Neon.red, "DEBT", compact(s.debt))
+            IconStat(null, Neon.amber, "NET", compact(e.netWorth()), Icons.Filled.Star)
+            IconStat(null, if (s.health < 40) Neon.red else Neon.green, "HEALTH", "${s.health}", Icons.Filled.AddCircle)
+            IconStat(null, if (s.heat >= 60) Neon.red.copy(alpha = heatPulse) else Neon.amber, "HEAT", "${s.heat}", Icons.Filled.Warning)
+            IconStat(null, Neon.purple, "STASH", "${e.used()}/${e.capacity()}", Icons.Filled.ShoppingCart)
         }
+    }
+}
+
+@Composable
+private fun IconStat(glyph: String?, color: Color, label: String, value: String, icon: ImageVector? = null) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(18.dp), contentAlignment = Alignment.Center) {
+            if (icon != null) Icon(icon, label, tint = color, modifier = Modifier.size(16.dp))
+            else Text(glyph ?: "", style = glow(color, 14.sp, FontWeight.Black, 6f), fontFamily = Mono)
+        }
+        Spacer(Modifier.height(2.dp))
+        Text(label, color = Neon.dim, fontSize = 7.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        Text(value, color = color, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = Mono)
     }
 }
 

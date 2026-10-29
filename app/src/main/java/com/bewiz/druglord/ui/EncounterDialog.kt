@@ -5,6 +5,8 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,14 +58,14 @@ fun EncounterDialog(vm: GameViewModel, enc: Encounter) {
         flash.animateTo(0f, tween(400))
     }
     Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
-        Box {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val color = when (enc) {
                 is Encounter.Fight -> if (enc.kind == FightKind.COPS) Neon.cyan else Neon.red
                 is Encounter.Offer -> Neon.amber
                 is Encounter.Notice -> when (enc.tone) { 1 -> Neon.green; -1 -> Neon.red; else -> Neon.cyan }
             }
             NeonCard(
-                Modifier.fillMaxWidth().graphicsLayer { translationX = shake.value; scaleX = pop.value; scaleY = pop.value },
+                Modifier.fillMaxWidth(0.92f).graphicsLayer { translationX = shake.value; scaleX = pop.value; scaleY = pop.value },
                 color,
             ) {
                 Box(Modifier.fillMaxWidth().height(130.dp).clip(RoundedCornerShape(10.dp))) {
@@ -78,6 +81,22 @@ fun EncounterDialog(vm: GameViewModel, enc: Encounter) {
                         enc.title, style = glow(color, 24.sp, FontWeight.Black, 26f),
                         modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
                     )
+                    Box(
+                        Modifier.align(Alignment.TopStart).padding(8.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Color(0xE60A0F1A))
+                            .border(1.dp, color.copy(alpha = 0.7f), RoundedCornerShape(4.dp))
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            when (enc) {
+                                is Encounter.Fight -> "ENCOUNTER"
+                                is Encounter.Offer -> "EVENT"
+                                is Encounter.Notice -> "NOTICE"
+                            },
+                            color = color, fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp,
+                        )
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
                 when (enc) {
@@ -93,15 +112,15 @@ fun EncounterDialog(vm: GameViewModel, enc: Encounter) {
                         }
                         Text("Price: ${money(enc.price)}", style = glow(Neon.amber, 18.sp).copy(fontFamily = Mono))
                         Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NeonButton("Accept", { vm.acceptOffer() }, Modifier.weight(1f), Neon.green, enabled = s.cash >= enc.price, filled = true)
-                            NeonButton("Walk away", { vm.dismissEncounter() }, Modifier.weight(1f), Neon.dim)
-                        }
+                        OptionRow(1, "Take the deal", "(Cost ${compact(enc.price)})", Neon.amber, filled = true,
+                            enabled = s.cash >= enc.price) { vm.acceptOffer() }
+                        Spacer(Modifier.height(6.dp))
+                        OptionRow(2, "Walk away", "(Keep control)", Neon.dim) { vm.dismissEncounter() }
                     }
                     is Encounter.Notice -> {
                         Text(enc.text, color = Neon.text, fontSize = 14.sp)
                         Spacer(Modifier.height(12.dp))
-                        NeonButton("OK", { vm.dismissEncounter() }, Modifier.fillMaxWidth(), color, filled = true)
+                        OptionRow(1, "Continue", "", color, filled = true) { vm.dismissEncounter() }
                     }
                 }
             }
@@ -144,21 +163,56 @@ private fun FightContent(vm: GameViewModel, f: Encounter.Fight, color: Color) {
         NeonButton(if (f.outcome == Outcome.DIED) "Game over" else "Continue", { vm.dismissEncounter() }, Modifier.fillMaxWidth(), color, filled = true)
     } else {
         val payLabel = when (f.kind) {
-            FightKind.COPS -> "Bribe ${compact(f.demand)}"
-            FightKind.SHARK -> "Pay ${compact(f.demand)}"
-            FightKind.RIVAL -> "Pay ${compact(f.demand)}"
+            FightKind.COPS -> "Bribe the officers"
+            FightKind.SHARK -> "Pay the shark"
+            FightKind.RIVAL -> "Pay them off"
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NeonButton("Fight", { vm.fight(FightAction.FIGHT) }, Modifier.weight(1f), Neon.red)
-            NeonButton("Run", { vm.fight(FightAction.RUN) }, Modifier.weight(1f), Neon.amber)
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NeonButton(payLabel, { vm.fight(FightAction.PAY) }, Modifier.weight(1f), Neon.green, enabled = s.cash >= f.demand)
-            if (f.kind == FightKind.COPS) NeonButton("Surrender", { vm.fight(FightAction.SURRENDER) }, Modifier.weight(1f), Neon.dim)
+        val runRisk = ((1 - (0.40 + Data.vehicles[s.vehicle].escape - f.enemies * 0.04).coerceIn(0.1, 0.85)) * 100).toInt()
+        val hitP = ((0.18 + vm.engine.firepower() * 0.06).coerceAtMost(0.85) * 100).toInt()
+        OptionRow(1, "Try to escape", "(Risk $runRisk%)", Neon.amber, filled = true) { vm.fight(FightAction.RUN) }
+        Spacer(Modifier.height(6.dp))
+        OptionRow(2, payLabel, "(Cost ${compact(f.demand)})", Neon.green, enabled = s.cash >= f.demand) { vm.fight(FightAction.PAY) }
+        Spacer(Modifier.height(6.dp))
+        OptionRow(3, "Fight back", "(Hit $hitP%/enemy)", Neon.red) { vm.fight(FightAction.FIGHT) }
+        if (f.kind == FightKind.COPS) {
+            Spacer(Modifier.height(6.dp))
+            OptionRow(4, "Surrender", "(Busted)", Neon.dim) { vm.fight(FightAction.SURRENDER) }
         }
         Spacer(Modifier.height(6.dp))
         Text("Firepower ${vm.engine.firepower()} • ${Data.vehicles[s.vehicle].name} escape +${(Data.vehicles[s.vehicle].escape * 100).toInt()}%${if (s.armor) " • Kevlar" else ""}",
             color = Neon.dim, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun OptionRow(
+    num: Int,
+    label: String,
+    tag: String,
+    color: Color,
+    filled: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (filled) Neon.amber else color.copy(alpha = 0.08f))
+            .border(1.dp, if (filled) Neon.amber else color.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("$num.", color = if (filled) Color.Black else color, fontSize = 13.sp, fontWeight = FontWeight.Black, fontFamily = Mono)
+        Spacer(Modifier.width(10.dp))
+        Text(
+            label, Modifier.weight(1f),
+            color = if (enabled) (if (filled) Color.Black else Neon.text) else Neon.dim,
+            fontSize = 13.sp, fontWeight = FontWeight.Bold,
+        )
+        if (tag.isNotEmpty()) {
+            Text(tag, color = if (filled) Color.Black.copy(alpha = 0.65f) else Neon.dim, fontSize = 10.sp)
+        }
     }
 }
