@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -108,17 +110,54 @@ fun SynthwaveBackground(modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun CrownMark(modifier: Modifier = Modifier) {
+    Canvas(modifier.size(30.dp)) {
+        val w = size.width
+        val h = size.height
+        val p = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0f, h * 0.88f)
+            lineTo(0f, h * 0.38f)
+            lineTo(w * 0.28f, h * 0.58f)
+            lineTo(w * 0.5f, h * 0.14f)
+            lineTo(w * 0.72f, h * 0.58f)
+            lineTo(w, h * 0.38f)
+            lineTo(w, h * 0.88f)
+            close()
+        }
+        drawPath(p, Neon.amber)
+    }
+}
+
+@Composable
+private fun MenuRailItem(label: String, color: Color, filled: Boolean = false, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth()
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+            .background(if (filled) Neon.amber else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+    ) {
+        Text(
+            label,
+            style = if (filled) TextStyle(color = Color.Black, fontWeight = FontWeight.Black, fontSize = 14.sp, letterSpacing = 2.sp)
+            else TextStyle(color = color, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 2.sp),
+        )
+    }
+}
+
+@Composable
 fun TitleScreen(vm: GameViewModel) {
     var showSettings by remember { mutableStateOf(false) }
     var showScores by remember { mutableStateOf(false) }
+    var showLeaderboard by remember { mutableStateOf(false) }
     val inf = rememberInfiniteTransition(label = "title")
     val pulse by inf.animateFloat(0.85f, 1.05f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "p")
     var typed by remember { mutableStateOf("") }
-    val tagline = "Miami. 1991. Sixty days to become a legend."
+    val tagline = "BUILD. TRADE. SURVIVE."
     LaunchedEffect(Unit) {
         for (i in tagline.indices) {
             typed = tagline.substring(0, i + 1)
-            kotlinx.coroutines.delay(35)
+            kotlinx.coroutines.delay(45)
         }
     }
     Box(Modifier.fillMaxSize()) {
@@ -135,38 +174,51 @@ fun TitleScreen(vm: GameViewModel) {
                 Box(
                     Modifier.fillMaxSize().background(
                         Brush.verticalGradient(
-                            listOf(Color.Transparent, Color(0x00000000), Color(0xF007070F)),
+                            listOf(Color.Transparent, Color(0x00000000), Color(0xE805080F)),
                             startY = 300f,
                         ),
                     ),
                 )
                 Column(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(bottom = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 20.dp, bottom = 18.dp),
                 ) {
-                    Text("DRUG LORD", style = glow(Neon.green, 54.sp, FontWeight.Black, 40f),
-                        modifier = Modifier.graphicsLayer { scaleX = pulse; scaleY = pulse })
-                    Text("R E L O A D E D", style = glow(Neon.pink, 22.sp, FontWeight.Black, 30f))
-                    Spacer(Modifier.height(6.dp))
-                    Text(typed, color = Neon.text, fontFamily = Mono, fontSize = 13.sp, textAlign = TextAlign.Center)
+                    CrownMark()
+                    Text(
+                        "DRUGLORD",
+                        style = TextStyle(
+                            color = Color.White,
+                            fontWeight = FontWeight.Black,
+                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                            fontSize = 52.sp,
+                            letterSpacing = 1.sp,
+                            shadow = androidx.compose.ui.graphics.Shadow(Neon.pink, Offset(4f, 4f), 14f),
+                        ),
+                        modifier = Modifier.graphicsLayer { scaleX = pulse; scaleY = pulse },
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(typed, color = Neon.amber, fontFamily = Mono, fontSize = 13.sp, letterSpacing = 3.sp)
                 }
             }
-            Spacer(Modifier.height(20.dp))
-            if (vm.hasSave) {
-                NeonButton("Continue", { vm.continueGame() }, Modifier.fillMaxWidth(), Neon.cyan, filled = true)
-                Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
+            Column(
+                Modifier.fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                    .background(Neon.panel)
+                    .padding(8.dp),
+            ) {
+                MenuRailItem("NEW GAME", Neon.amber, filled = true) { vm.newGame() }
+                if (vm.hasSave) MenuRailItem("CONTINUE", Neon.cyan) { vm.continueGame() }
+                MenuRailItem("DAILY RUN", Neon.purple) { vm.newGame(daily = true) }
+                MenuRailItem("LEADERBOARD", Neon.amber) { showLeaderboard = true }
+                MenuRailItem("SCORES", Neon.cyan) { showScores = true }
+                MenuRailItem(if (vm.llmEnabled) "AI SETUP — ONLINE" else "AI SETUP", Neon.pink) { showSettings = true }
             }
-            NeonButton("New Game", { vm.newGame() }, Modifier.fillMaxWidth(), Neon.green, filled = !vm.hasSave)
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                NeonButton("High Scores", { showScores = true }, Modifier.weight(1f), Neon.amber)
-                NeonButton(if (vm.llmEnabled) "AI: Online" else "AI Setup", { showSettings = true }, Modifier.weight(1f), Neon.pink)
-            }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
         }
     }
     if (showSettings) AiSettingsDialog(vm) { showSettings = false }
     if (showScores) HighScoresDialog(vm) { showScores = false }
+    if (showLeaderboard) LeaderboardDialog(vm) { showLeaderboard = false }
 }
 
 @Composable
@@ -251,6 +303,10 @@ fun GameOverScreen(vm: GameViewModel) {
             )
             Spacer(Modifier.height(14.dp))
             Text(if (died) "WASTED" else "RETIRED", style = glow(if (died) Neon.red else Neon.green, 48.sp, FontWeight.Black, 40f))
+            s.dailyKey?.let {
+                Spacer(Modifier.height(6.dp))
+                Chip("DAILY RUN — $it", Neon.purple)
+            }
             Spacer(Modifier.height(8.dp))
             Text(s.deathCause ?: "You walked away after ${s.day} days.", color = Neon.text, textAlign = TextAlign.Center)
             Spacer(Modifier.height(24.dp))
@@ -267,6 +323,25 @@ fun GameOverScreen(vm: GameViewModel) {
                 StatLine("Fights won", s.fightsWon.toString())
                 StatLine("Times busted", s.busts.toString())
                 StatLine("Final ride", Data.vehicles[s.vehicle].name)
+            }
+            Spacer(Modifier.height(14.dp))
+            if (vm.lbEnabled) {
+                var lbName by remember { mutableStateOf(vm.lb.playerName) }
+                when {
+                    vm.lbSubmitted -> Text("Score posted to the leaderboard.", style = glow(Neon.amber, 14.sp))
+                    vm.lbSubmitting -> Text("Posting to the leaderboard...", color = Neon.dim, fontSize = 13.sp)
+                    else -> {
+                        OutlinedTextField(
+                            lbName, { lbName = it; vm.lb.playerName = it },
+                            label = { Text("Leaderboard name") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        NeonButton("Submit Score", { vm.submitScore() }, Modifier.fillMaxWidth(), Neon.amber)
+                    }
+                }
+            } else {
+                Text("Connect Firebase on the title screen to rank globally.", color = Neon.dim, fontSize = 11.sp)
             }
             Spacer(Modifier.height(24.dp))
             NeonButton("Play Again", { vm.newGame() }, Modifier.fillMaxWidth(), Neon.green, filled = true)

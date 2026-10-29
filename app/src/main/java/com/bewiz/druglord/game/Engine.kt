@@ -53,7 +53,7 @@ class Engine(val s: GameState, private val rng: Random = Random.Default) {
     val freshNews = mutableListOf<NewsItem>()
 
     companion object {
-        fun newGame(rng: Random = Random.Default): GameState {
+        fun newGame(rng: Random = Random.Default, seed: Long? = null, dailyKey: String? = null): GameState {
             val markets = Data.cities.map { c ->
                 Data.goods.mapIndexed { gi, g ->
                     MarketGood(
@@ -69,6 +69,8 @@ class Engine(val s: GameState, private val rng: Random = Random.Default) {
                 markets = markets,
                 rivals = RivalAI.create(),
                 intel = MutableList(Data.cities.size) { null },
+                seed = seed,
+                dailyKey = dailyKey,
             )
             val e = Engine(s, rng)
             e.rollAvailability()

@@ -59,4 +59,21 @@ class EngineTest {
             }
         }
     }
+
+    @Test
+    fun dailySeedProducesIdenticalWorlds() {
+        val key = "20261029".fold(0L) { a, c -> a * 31 + c.code }
+        val a = Engine.newGame(Random(key), key, "20261029")
+        val b = Engine.newGame(Random(key), key, "20261029")
+        for (c in a.markets.indices) for (g in a.markets[c].indices) {
+            assertEquals(a.markets[c][g].base, b.markets[c][g].base, 1e-9)
+            assertEquals(a.markets[c][g].drift, b.markets[c][g].drift, 1e-9)
+        }
+        assertEquals("20261029", a.dailyKey)
+        val other = Engine.newGame(Random(key + 1), key + 1, "20261030")
+        assertTrue(
+            a.markets.flatten().zip(other.markets.flatten())
+                .any { (x, y) -> x.base != y.base || x.drift != y.drift },
+        )
+    }
 }

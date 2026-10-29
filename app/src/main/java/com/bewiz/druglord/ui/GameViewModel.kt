@@ -18,7 +18,10 @@ import com.bewiz.druglord.game.Engine
 import com.bewiz.druglord.game.FightAction
 import com.bewiz.druglord.game.GameState
 import com.bewiz.druglord.game.Narrative
+import com.bewiz.druglord.net.Leaderboard
+import com.bewiz.druglord.net.LbEntry
 import kotlinx.coroutines.launch
+import kotlin.random.Random
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -37,6 +40,7 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("druglord", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
     val llm = LlmClient(prefs)
+    val lb = Leaderboard(prefs)
 
     var state by mutableStateOf<GameState?>(null, neverEqualPolicy())
         private set
@@ -56,6 +60,12 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     var hasSave by mutableStateOf(prefs.contains("save"))
     var highScores by mutableStateOf(loadScores())
     var llmEnabled by mutableStateOf(llm.enabled)
+    var lbEnabled by mutableStateOf(lb.enabled)
+    var lbSubmitting by mutableStateOf(false)
+    var lbSubmitted by mutableStateOf(false)
+    var lbEntries by mutableStateOf<List<LbEntry>>(emptyList())
+    var lbLoading by mutableStateOf(false)
+    var lbBoard by mutableStateOf(0) // 0 = global, 1 = today
 
     private fun installState(s: GameState) {
         engineRef = Engine(s)
@@ -70,16 +80,56 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         tick++
     }
 
-    fun newGame() {
-        installState(Engine.newGame())
+    fun newGame(daily: Boolean = false) {
+        val key = if (daily) lb.todayKey() else null
+        val seed = key?.fold(0L) { a, c -> a * 31 + c.code }
+        installState(Engine.newGame(if (seed != null) Random(seed) else Random.Default, seed, key))
         encounters.clear()
         chat.clear()
         chat += ChatMsg(false, "Welcome to the game, kid. You owe the shark ${Narrative.fmt(Data.START_DEBT)}. Buy low, sell high, and don't get dead. Ask me anything.")
         lastVisitPrices = null
+        lbSubmitted = false
+        lbSubmitting = false
         tab = 0
         screen = Screen.GAME
         banner = Banner(System.nanoTime(), "DAY 1", "MIAMI")
         save()
+    }
+
+    val isDailyRun: Boolean get() = state?.dailyKey != null
+
+    /** Submit the finished run to the global board (and the daily board for daily runs). */
+    fun submitScore() {
+        val s = state ?: return
+        if (!lb.enabled || lbSubmitted || lbSubmitting) return
+        lbSubmitting = true
+        val score = engine.netWorth()
+        viewModelScope.launch {
+            val entry = LbEntry(
+                name = lb.playerName.ifBlank { "Kingpin" },
+                score = score,
+                day = s.day,
+                died = s.deathCause != null,
+                daily = s.dailyKey ?: "",
+                uid = "",
+                ts = System.currentTimeMillis() / 1000,
+            )
+            var ok = lb.submit(entry, Leaderboard.GLOBAL)
+            s.dailyKey?.let { ok = lb.submit(entry, lb.dailyCollection(it)) && ok }
+            lbSubmitting = false
+            lbSubmitted = ok
+            refresh()
+        }
+    }
+
+    fun loadBoard(daily: Boolean) {
+        lbBoard = if (daily) 1 else 0
+        if (!lb.enabled) return
+        lbLoading = true
+        viewModelScope.launch {
+            lbEntries = lb.top(if (daily) lb.dailyCollection(lb.todayKey()) else Leaderboard.GLOBAL)
+            lbLoading = false
+        }
     }
 
     fun continueGame() {
@@ -248,10 +298,19 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         hasSave = false
         encounters.clear()
         screen = Screen.OVER
+        if (s.dailyKey != null && lb.enabled) submitScore()
     }
 
     private fun loadScores(): List<HighScore> =
         prefs.getString("scores", null)?.let { runCatching { json.decodeFromString<List<HighScore>>(it) }.getOrNull() } ?: emptyList()
+
+    fun saveLb(key: String, project: String, name: String) {
+        lb.apiKey = key
+        lb.projectId = project
+        if (name.isNotBlank()) lb.playerName = name
+        lbEnabled = lb.enabled
+        refresh()
+    }
 
     fun saveLlm(base: String, model: String, key: String) {
         llm.baseUrl = base

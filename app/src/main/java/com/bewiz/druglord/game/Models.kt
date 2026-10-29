@@ -61,4 +61,6 @@ data class GameState(
     var totalProfit: Long = 0,
     var fightsWon: Int = 0,
     var busts: Int = 0,
+    var seed: Long? = null,
+    var dailyKey: String? = null,
 )
