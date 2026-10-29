@@ -16,6 +16,17 @@ object Art {
     val shark = R.drawable.art_shark
     val deal = R.drawable.art_deal
     val map = R.drawable.art_map
+    val hospital = R.drawable.art_hospital
+    val bank = R.drawable.art_bank
+    val garage = R.drawable.art_garage
+    val gunshop = R.drawable.art_gunshop
+
+    fun vehicle(i: Int) = when (i) {
+        2 -> R.drawable.art_veh_muscle
+        3 -> R.drawable.art_veh_van
+        4 -> R.drawable.art_veh_suv
+        else -> R.drawable.art_veh_beater
+    }
 
     fun rival(name: String) = when (name) {
         "Viper" -> R.drawable.art_viper

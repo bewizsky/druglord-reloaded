@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -132,15 +133,17 @@ private fun CrownMark(modifier: Modifier = Modifier) {
 private fun MenuRailItem(label: String, color: Color, filled: Boolean = false, onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth()
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-            .background(if (filled) Neon.amber else Color.Transparent)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+            .background(if (filled) Neon.amber else Color(0xB3080A14))
+            .border(1.dp, if (filled) Neon.amber else color.copy(alpha = 0.5f), androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .padding(horizontal = 20.dp, vertical = 15.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
-            style = if (filled) TextStyle(color = Color.Black, fontWeight = FontWeight.Black, fontSize = 14.sp, letterSpacing = 2.sp)
-            else TextStyle(color = color, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 2.sp),
+            style = if (filled) TextStyle(color = Color.Black, fontWeight = FontWeight.Black, fontSize = 16.sp, letterSpacing = 3.sp)
+            else TextStyle(color = color, fontWeight = FontWeight.Bold, fontSize = 15.sp, letterSpacing = 3.sp),
         )
     }
 }
@@ -162,50 +165,39 @@ fun TitleScreen(vm: GameViewModel) {
     }
     Box(Modifier.fillMaxSize()) {
         SynthwaveBackground(Modifier.fillMaxSize())
+        ArtImage(Art.title, Modifier.fillMaxSize(), androidx.compose.ui.layout.ContentScale.Crop)
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    listOf(Color(0x0005080F), Color(0x3305080F), Color(0xF005080F)),
+                    startY = 400f,
+                ),
+            ),
+        )
         Column(
-            Modifier.fillMaxSize().systemBarsPadding().padding(20.dp),
+            Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(
-                Modifier.fillMaxWidth().weight(1f)
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)),
-            ) {
-                ArtImage(Art.title, Modifier.fillMaxSize(), androidx.compose.ui.layout.ContentScale.Crop)
-                Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            listOf(Color.Transparent, Color(0x00000000), Color(0xE805080F)),
-                            startY = 300f,
-                        ),
+            Spacer(Modifier.weight(1f))
+            Column(Modifier.fillMaxWidth()) {
+                CrownMark()
+                Text(
+                    "DRUGLORD",
+                    style = TextStyle(
+                        color = Color.White,
+                        fontWeight = FontWeight.Black,
+                        fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
+                        fontSize = 54.sp,
+                        letterSpacing = 1.sp,
+                        shadow = androidx.compose.ui.graphics.Shadow(Neon.pink, Offset(4f, 4f), 14f),
                     ),
+                    modifier = Modifier.graphicsLayer { scaleX = pulse; scaleY = pulse },
                 )
-                Column(
-                    Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 20.dp, bottom = 18.dp),
-                ) {
-                    CrownMark()
-                    Text(
-                        "DRUGLORD",
-                        style = TextStyle(
-                            color = Color.White,
-                            fontWeight = FontWeight.Black,
-                            fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                            fontSize = 52.sp,
-                            letterSpacing = 1.sp,
-                            shadow = androidx.compose.ui.graphics.Shadow(Neon.pink, Offset(4f, 4f), 14f),
-                        ),
-                        modifier = Modifier.graphicsLayer { scaleX = pulse; scaleY = pulse },
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(typed, color = Neon.amber, fontFamily = Mono, fontSize = 13.sp, letterSpacing = 3.sp)
-                }
+                Spacer(Modifier.height(2.dp))
+                Text(typed, color = Neon.amber, fontFamily = Mono, fontSize = 13.sp, letterSpacing = 3.sp)
             }
-            Spacer(Modifier.height(16.dp))
-            Column(
-                Modifier.fillMaxWidth()
-                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
-                    .background(Neon.panel)
-                    .padding(8.dp),
-            ) {
+            Spacer(Modifier.height(22.dp))
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 MenuRailItem("NEW GAME", Neon.amber, filled = true) { vm.newGame() }
                 if (vm.hasSave) MenuRailItem("CONTINUE", Neon.cyan) { vm.continueGame() }
                 MenuRailItem("DAILY RUN", Neon.purple) { vm.newGame(daily = true) }
@@ -213,7 +205,7 @@ fun TitleScreen(vm: GameViewModel) {
                 MenuRailItem("SCORES", Neon.cyan) { showScores = true }
                 MenuRailItem(if (vm.llmEnabled) "AI SETUP — ONLINE" else "AI SETUP", Neon.pink) { showSettings = true }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(26.dp))
         }
     }
     if (showSettings) AiSettingsDialog(vm) { showSettings = false }
